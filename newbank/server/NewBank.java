@@ -13,19 +13,29 @@ public class NewBank {
 		customers = new HashMap<>();
 		addTestData();
 	}
+
+	private Customer findCustomerByUsername(String username) 
+	{
+		for(Customer c : customers.values()) {
+			if(c.getUsername().equals(username)) {
+				return c;
+			}
+		}
+		return null;
+	}
 	
 	private void addTestData() {
-		Customer bhagy = new Customer();
+		Customer bhagy = new Customer("Bhagy");
 		bhagy.addAccount(new Account("Main", 1000.0));
-		customers.put("Bhagy", bhagy);
+		customers.put(bhagy.getCustomerId(), bhagy);
 		
-		Customer christina = new Customer();
+		Customer christina = new Customer("Christy");
 		christina.addAccount(new Account("Savings", 1500.0));
-		customers.put("Christina", christina);
+		customers.put(christina.getCustomerId(), christina);
 		
-		Customer john = new Customer();
+		Customer john = new Customer("BigJohn");
 		john.addAccount(new Account("Checking", 250.0));
-		customers.put("John", john);
+		customers.put(john.getCustomerId(), john);
 	}
 	
 	public static NewBank getBank() {
@@ -41,8 +51,10 @@ public class NewBank {
 	// Check both username and password when logging in.
 
 	public synchronized CustomerID checkLogInDetails(String userName, String password) {
-		if(customers.containsKey(userName)) {
-			return new CustomerID(userName);
+		Customer customer = findCustomerByUsername(userName);
+		if(null != customer) {
+			// password check here
+			return new CustomerID(customer.getCustomerId());
 		}
 		return null;
 	}

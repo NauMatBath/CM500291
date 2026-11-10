@@ -1,6 +1,7 @@
 package newbank.server;
 
 import java.util.ArrayList;
+import java.util.UUID;
 
 // Holds all accounts belonging to one customer
 public class Customer {
@@ -9,11 +10,25 @@ public class Customer {
 	// Add profile fields: String fullName, String email, String phoneNumber.
 	// passwordHash stores a protected version of the password.
 	private ArrayList<Account> accounts;
+	private String username;
+	private final String customerID = UUID.randomUUID().toString();
 	
-	public Customer() {
+	public Customer(String username) 
+	{
 		// Add constructor inputs for customerId, username and passwordHash when registering.
 		// A new customer starts with no bank accounts; they can create one after login.
-		accounts = new ArrayList<>();
+		this.accounts = new ArrayList<>();
+		this.username = username;
+	}
+
+	public String getCustomerId() 
+	{
+		return customerID;
+	}
+
+	public String getUsername() 
+	{
+		return username;
 	}
 	
 	public String accountsToString() {
