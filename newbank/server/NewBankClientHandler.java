@@ -37,7 +37,6 @@ public class NewBankClientHandler extends Thread{
 
 			
 			// ask for user name
-			// test
 			out.println("Enter Username");
 			// Stop if the customer disconnects during login.
 			String userName = in.readLine();
