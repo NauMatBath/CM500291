@@ -25,15 +25,15 @@ public class NewBank {
 	}
 	
 	private void addTestData() {
-		Customer bhagy = new Customer("Bhagy");
+		Customer bhagy = new Customer("Bhagy", "password");
 		bhagy.addAccount(new Account("Main", 1000.0));
 		customers.put(bhagy.getCustomerId(), bhagy);
 		
-		Customer christina = new Customer("Christy");
+		Customer christina = new Customer("Christy", "Password67");
 		christina.addAccount(new Account("Savings", 1500.0));
 		customers.put(christina.getCustomerId(), christina);
 		
-		Customer john = new Customer("BigJohn");
+		Customer john = new Customer("BigJohn", "Password123");
 		john.addAccount(new Account("Checking", 250.0));
 		customers.put(john.getCustomerId(), john);
 	}
@@ -50,12 +50,14 @@ public class NewBank {
 
 	// Check both username and password when logging in.
 
-	public synchronized CustomerID checkLogInDetails(String userName, String password) {
+	public synchronized CustomerID checkLogInDetails(String userName, String password) 
+	{
 		Customer customer = findCustomerByUsername(userName);
-		if(null != customer) {
-			// password check here
-			return new CustomerID(customer.getCustomerId());
-		}
+		if(null != customer && customer.checkPassword(password)) 
+			{
+				// password check here
+				return new CustomerID(customer.getCustomerId());
+			}
 		return null;
 	}
 

@@ -1,6 +1,10 @@
 package newbank.server;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.UUID;
 
 // Holds all accounts belonging to one customer
@@ -11,14 +15,27 @@ public class Customer {
 	// passwordHash stores a protected version of the password.
 	private ArrayList<Account> accounts;
 	private String username;
+	private String password;
 	private final String customerID = UUID.randomUUID().toString();
 	
-	public Customer(String username) 
+	public Customer(String username, String password) 
 	{
 		// Add constructor inputs for customerId, username and passwordHash when registering.
 		// A new customer starts with no bank accounts; they can create one after login.
 		this.accounts = new ArrayList<>();
 		this.username = username;
+		this.password = hash(password);
+	}
+
+	private static String hash(String password) 
+	{
+		try {
+			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			byte[] digest = md.digest(password.getBytes(StandardCharsets.UTF_8));
+			return Base64.getEncoder().encodeToString(digest);
+		} catch (NoSuchAlgorithmException e) {
+			throw new RuntimeException(e); // shouldnt be a problem as ever java should have sha256
+		}
 	}
 
 	public String getCustomerId() 
@@ -29,6 +46,12 @@ public class Customer {
 	public String getUsername() 
 	{
 		return username;
+	}
+
+	// There should also be a method to change Passwords
+	public boolean checkPassword(String input) 
+	{
+		return password.equals(hash(input));
 	}
 	
 	public String accountsToString() {
