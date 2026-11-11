@@ -24,32 +24,24 @@ public class NewBankClientHandler extends Thread{
 		out = new PrintWriter(s.getOutputStream(), true);
 	}
 	
-	public void run() {
-		// keep getting requests from the client and processing them
+	private void logIn(){ // Log in method, called at runtime
 		try {
-			// Show a welcome menu: 1. Log in, 2. Register, 3. Exit.
-			// For Register, ask for a username, password and password confirmation.
-			// Call bank.registerCustomer(username, password), then return to the login menu.
-
-
-			// For Log in, continue with the username and password checks below.
-			// For Exit, close the connection.
-
-			
 			// ask for user name
 			out.println("Enter Username");
-			// Stop if the customer disconnects during login.
+			// Stop if the customer disconnects during login. NEEDS IMPLEMENTING
 			String userName = in.readLine();
+
 			// ask for password
 			out.println("Enter Password");
 			String password = in.readLine();
 			out.println("Checking Details...");
+
 			CustomerID customer = bank.checkLogInDetails(userName, password);
-			// Let the customer retry a wrong password, up to three attempts.
+			// Let the customer retry a wrong password, up to three attempts. NEEDS IMPLEMENTING
 			if(customer != null) {
 				out.println("Log In Successful. What do you want to do?");
 				while(true) {
-					// Stop reading when the customer disconnects or logs out.
+					// Stop reading when the customer disconnects or logs out. NEEDS IMPLEMENTING
 					String request = in.readLine();
 					System.out.println("Request from " + customer.getKey());
 					String responce = bank.processRequest(customer, request);
@@ -62,16 +54,52 @@ public class NewBankClientHandler extends Thread{
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
-		finally {
+	}
+
+	// For Register, ask for a username, password (and password confirmation ?)
+	// Call Customer() method in Customer.java to register (note - this method needs creating still)
+	// NEEDS IMPLEMENTING
+	private void register(){
+	}
+
+	public void run() {
+		try{
+		boolean menuShown = true;
+		while(menuShown){ // Shows a persistent menu, allowing for invalid entries
+			out.println("Welcome to NewBank\nPlease enter the number and press enter\n1 - to Log in\n2 - to Register\n3 - to exit\nEnter number:");
+			try{
+				String x = in.readLine();
+				if("1".equals(x)){
+					logIn();
+					menuShown = false;
+				}
+				else if("2".equals(x)){
+					register();
+					menuShown = false;
+				}
+				else if("3".equals(x)){ // Exit, no additional method needed
+					menuShown = false;
+				}
+				else if (x == null){
+					menuShown = false; // Disconnected, so exits loop
+				}
+				else out.println("Error, invalid input, please try again");
+			}
+			catch(IOException e){
+				e.printStackTrace();
+				menuShown = false;
+				}
+			}
+		}
+			finally {
 			// Close the connection when the session ends.
 			try {
 				in.close();
 				out.close();
 			} catch (IOException e) {
 				e.printStackTrace();
-				Thread.currentThread().interrupt();
 			}
-		}
+		}	
+		
 	}
-
 }
