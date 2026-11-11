@@ -18,7 +18,7 @@ public class Account {
 		return (accountName + ": " + balance);
 	}
 
-	// Add getBalance() to check the current balance.
+	//check the current balance.
 	public double getBalance(){
 		return balance;
 	}
