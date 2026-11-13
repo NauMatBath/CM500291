@@ -62,41 +62,46 @@ public class NewBankClientHandler extends Thread{
 	private void register(){
 	}
 
-	public void run() {
-		try{
+	private void handleWelcomeMenu(){
 		boolean menuShown = true;
-		while(menuShown){ // Shows a persistent menu, allowing for invalid entries
+		try{
+			while(menuShown){ // Shows a persistent menu, allowing for invalid entries
 			out.println("Welcome to NewBank\nPlease enter the number and press enter\n1 - to Log in\n2 - to Register\n3 - to exit\nEnter number:");
-			try{
-				String x = in.readLine();
-				if("1".equals(x)){
+			String x = in.readLine();
+			switch(x){
+				case "1":
 					logIn();
 					menuShown = false;
-				}
-				else if("2".equals(x)){
+					break;
+				case "2":
 					register();
+					menuShown = true; // Let's keep the menu open when someone selects Register until ticket 4 is ready.
+					break;
+				case "3":
 					menuShown = false;
-				}
-				else if("3".equals(x)){ // Exit, no additional method needed
-					menuShown = false;
-				}
-				else if (x == null){
-					menuShown = false; // Disconnected, so exits loop
-				}
-				else out.println("Error, invalid input, please try again");
+					break;
+				default:
+			        out.println("Error, invalid input, please try again");
 			}
-			catch(IOException e){
-				e.printStackTrace();
-				menuShown = false;
-				}
 			}
 		}
-			finally {
-			// Close the connection when the session ends.
+		catch(IOException e){
+			e.printStackTrace();	
+
+		}
+	}
+
+	public void run() {
+		try{
+			handleWelcomeMenu();
+		}
+		finally {
+		// Close the connection when the session ends.
 			try {
 				in.close();
 				out.close();
-			} catch (IOException e) {
+			} 
+			catch (IOException e) {
 				e.printStackTrace();
 			}
 		}	
