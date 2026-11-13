@@ -56,10 +56,56 @@ public class NewBankClientHandler extends Thread{
 		}
 	}
 
-	// For Register, ask for a username, password (and password confirmation ?)
-	// Call Customer() method in Customer.java to register (note - this method needs creating still)
-	// NEEDS IMPLEMENTING
-	private void register(){
+	private Customer registerCustomer() throws IOException{
+		String username = registerUsername();
+		String password = registerPassword();
+		out.println("Congratulations, you have successfully registered!\n"); 
+		// NEEDS IMPLEMENTING. After registration, it returns to the Welcome Menu with 3 options. 
+		// Ideally, would go to a "create account" menu / look at accounts etc.
+		return new Customer(username, password);		
+	} 
+
+	private String registerUsername() throws IOException{
+        while (true){ // loops infinitely until something exits 
+            out.println("Please create a username of at least 4 characters");       
+            String inputUsername = in.readLine(); 
+			if(inputUsername == null){
+				throw new IOException("Disconnected");
+			}
+            if (inputUsername.length() < 4){
+                out.println("Error: Username is too short, please try again");
+            }
+			// NEEDS IMPLEMENTING. Check to see if name already exists
+			else{
+				return inputUsername; 
+            }
+		}
+	}
+
+	private String registerPassword() throws IOException{
+        while (true){ // loops infinitely until something exits 
+            out.println("Please create a password of at least 4 characters");       
+            String inputPassword1 = in.readLine(); 
+			if(inputPassword1 == null){
+				throw new IOException("Error: Disconnected");
+			}
+            if (inputPassword1.length() < 4){
+                out.println("Error: Password is too short, please try again");
+				continue;
+            }
+			
+			out.println("Please re-enter to confirm the password");       
+            String inputPassword2 = in.readLine(); 
+			if(inputPassword2 == null){
+				throw new IOException("Error: Disconnected");
+			}
+            if (inputPassword1.equals(inputPassword2)){
+                return inputPassword1;
+            }
+			else{
+			out.println("Error: Passwords don't match, please try again");  				
+			}
+		}
 	}
 
 	private void handleWelcomeMenu(){
@@ -74,14 +120,14 @@ public class NewBankClientHandler extends Thread{
 					menuShown = false;
 					break;
 				case "2":
-					register();
+					registerCustomer();
 					menuShown = true; // Let's keep the menu open when someone selects Register until ticket 4 is ready.
 					break;
 				case "3":
 					menuShown = false;
 					break;
 				default:
-			        out.println("Error, invalid input, please try again");
+			        out.println("Error: Invalid input, please try again");
 			}
 			}
 		}
