@@ -61,9 +61,13 @@ public class NewBank {
 		return null;
 	}
 
-	//decimal validator
+
 	public static boolean isValidAmount(String amount)
 	{
+		/*
+		  decimal validator that accepts a digit followed by
+		  either nothing or 1-2 decimal points.
+		 */
 		if(amount == null) return false;
 
 		return amount.matches("\\d+(\\.\\d{1,2})?");
