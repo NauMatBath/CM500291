@@ -61,10 +61,28 @@ public class NewBank {
 		return null;
 	}
 
+	//decimal validator
+	public static boolean isValidAmount(String amount)
+	{
+		if(amount == null) return false;
+
+		return amount.matches("\\d+(\\.\\d{1,2})?");
+	}
+
 	// commands from the NewBank customer are processed in this method
 	// Check for missing details and invalid amounts.
 	public synchronized String processRequest(CustomerID customer, String request) {
 		if(customers.containsKey(customer.getKey())) {
+			//splits the string into parts with no spaces
+            String[] stringparts = request.trim().split("\\s+");
+
+			//checks first string and runs accordingly
+			if(stringparts[0].equals("DEPOSIT")){
+				return depositAmount(customer, stringparts);
+			}else if(stringparts[0].equals("WITHDRAW")){
+				return withdrawAmount(customer, stringparts);
+			}
+
 			switch(request) {
 			case "SHOWMYACCOUNTS" : return showMyAccounts(customer);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
@@ -83,6 +101,28 @@ public class NewBank {
 	
 	private String showMyAccounts(CustomerID customer) {
 		return (customers.get(customer.getKey())).accountsToString();
+	}
+
+	//deposits a 0-2 decimal amount into a specific account
+	private String depositAmount(CustomerID customer, String[] stringparts){
+		if (stringparts.length != 3){
+			return "Please Input DEPOSIT <account> <amount>";
+		}
+		if(!isValidAmount(stringparts[2])){
+			return "Please Input a valid positive amount (e.g. 50 or 50.1 or 50.12)";
+		}
+		return "findaccount needs to be implemented";
+	}
+
+	//withdraws a 0-2 decimal amount into a specific account
+	private String withdrawAmount(CustomerID customer, String[] stringparts){
+		if (stringparts.length != 3){
+			return "Please Input WITHDRAW <account> <amount>";
+		}
+		if(!isValidAmount(stringparts[2])){
+			return "Please Input a valid positive amount (e.g. 50 or 50.1 or 50.12)";
+		}
+		return "findaccount needs to be implemented";
 	}
 
 // Add saveData() to save customers, accounts and balances to a file.
