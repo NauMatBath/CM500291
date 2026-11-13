@@ -23,10 +23,21 @@ public class Account {
 		return balance;
 	}
 
-	// Add deposit(amount) to add money.
+	public boolean deposit(double amount){
+		if(amount <= 0 || !Double.isFinite(amount)){
+			return false;
+		}
+		balance += amount;
+		return true;
+	}
 
-	// Add withdraw(amount), checking there is enough money.
-
+	public boolean withdraw(double amount){
+		if (amount <= 0 || balance < amount || !Double.isFinite(amount)){
+			return false;
+		}
+		balance -= amount;
+		return true;
+	}
 
 	// Add renameAccount(newName).
 
