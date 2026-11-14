@@ -77,13 +77,11 @@ public class NewBank {
 	// Check for missing details and invalid amounts.
 	public synchronized String processRequest(CustomerID customer, String request) {
 		if(customers.containsKey(customer.getKey())) {
-			//splits the string into parts with no spaces
-            String[] stringparts = request.trim().split("\\s+");
 
-			switch(stringparts[0]) {
+			switch(request) {
 			case "SHOWMYACCOUNTS" : return showMyAccounts(customer);
-			case "DEPOSIT" : return depositAmount(customer, stringparts);
-			case "WITHDRAW" : return withdrawAmount(customer, stringparts);
+			case "DEPOSIT" : return depositAmount(customer);
+			case "WITHDRAW" : return withdrawAmount(customer);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Add payCustomer(customer, recipient, amount) for PAY.
@@ -103,25 +101,13 @@ public class NewBank {
 	}
 
 	//deposits a 0-2 decimal amount into a specific account
-	private String depositAmount(CustomerID customer, String[] stringparts){
-		if (stringparts.length != 3){
-			return "Please Input DEPOSIT <account> <amount>";
-		}
-		if(!isValidAmount(stringparts[2])){
-			return "Please Input a valid positive amount (e.g. 50 or 50.1 or 50.12)";
-		}
-		return "findaccount needs to be implemented";
+	private String depositAmount(CustomerID customer){
+		return "Menu needs to be implemented";
 	}
 
 	//withdraws a 0-2 decimal amount into a specific account
-	private String withdrawAmount(CustomerID customer, String[] stringparts){
-		if (stringparts.length != 3){
-			return "Please Input WITHDRAW <account> <amount>";
-		}
-		if(!isValidAmount(stringparts[2])){
-			return "Please Input a valid positive amount (e.g. 50 or 50.1 or 50.12)";
-		}
-		return "findaccount needs to be implemented";
+	private String withdrawAmount(CustomerID customer){
+		return "Menu needs to be implemented";
 	}
 
 // Add saveData() to save customers, accounts and balances to a file.
