@@ -80,15 +80,10 @@ public class NewBank {
 			//splits the string into parts with no spaces
             String[] stringparts = request.trim().split("\\s+");
 
-			//checks first string and runs accordingly
-			if(stringparts[0].equals("DEPOSIT")){
-				return depositAmount(customer, stringparts);
-			}else if(stringparts[0].equals("WITHDRAW")){
-				return withdrawAmount(customer, stringparts);
-			}
-
-			switch(request) {
+			switch(stringparts[0]) {
 			case "SHOWMYACCOUNTS" : return showMyAccounts(customer);
+			case "DEPOSIT" : return depositAmount(customer, stringparts);
+			case "WITHDRAW" : return withdrawAmount(customer, stringparts);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Add payCustomer(customer, recipient, amount) for PAY.
