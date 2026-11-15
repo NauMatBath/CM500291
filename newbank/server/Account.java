@@ -1,9 +1,18 @@
 package newbank.server;
+import java.util.UUID;
 
 //Represents ONE bank account
 public class Account {
 	
 	// Add fields: final String accountId, String accountType e.g we can have a type savings account (possibly have these as an enum?).
+	public enum AccountType{
+		CURRENT,
+		SAVINGS
+	}
+
+	private final String accountId;
+	private final AccountType accountType;
+	
 	private String accountName;
 	private double balance;
 
@@ -13,8 +22,26 @@ public class Account {
 
 	public Account(String accountName, double balance) { // In the future we should update this so new accounts start with balance 0.
 		// Check the account name is not empty and the starting balance is zero or more.
+		this(accountName, balance, AccountType.CURRENT);
+	}
+
+	public Account(String accountName, double balance, AccountType accountType) {
+		if (accountType == null) {
+			throw new IllegalArgumentException("Account type cannot be null");
+		}
+
+		this.accountId = UUID.randomUUID().toString();
 		this.accountName = accountName;
 		this.balance = balance;
+		this.accountType = accountType;
+	}
+
+	public String getAccountId() {
+		return accountId;
+	}
+
+	public AccountType geAccountType() {
+		return accountType;
 	}
 	
 	public String toString() {
