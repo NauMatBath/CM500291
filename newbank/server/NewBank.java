@@ -61,12 +61,27 @@ public class NewBank {
 		return null;
 	}
 
+
+	public static boolean isValidAmount(String amount)
+	{
+		/*
+		  decimal validator that accepts a digit followed by
+		  either nothing or 1-2 decimal points.
+		 */
+		if(amount == null) return false;
+
+		return amount.matches("\\d+(\\.\\d{1,2})?");
+	}
+
 	// commands from the NewBank customer are processed in this method
 	// Check for missing details and invalid amounts.
 	public synchronized String processRequest(CustomerID customer, String request) {
 		if(customers.containsKey(customer.getKey())) {
+
 			switch(request) {
 			case "SHOWMYACCOUNTS" : return showMyAccounts(customer);
+			case "DEPOSIT" : return depositAmount(customer);
+			case "WITHDRAW" : return withdrawAmount(customer);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Add payCustomer(customer, recipient, amount) for PAY.
@@ -83,6 +98,16 @@ public class NewBank {
 	
 	private String showMyAccounts(CustomerID customer) {
 		return (customers.get(customer.getKey())).accountsToString();
+	}
+
+	//deposits a 0-2 decimal amount into a specific account
+	private String depositAmount(CustomerID customer){
+		return "Menu needs to be implemented";
+	}
+
+	//withdraws a 0-2 decimal amount into a specific account
+	private String withdrawAmount(CustomerID customer){
+		return "Menu needs to be implemented";
 	}
 
 // Add saveData() to save customers, accounts and balances to a file.
