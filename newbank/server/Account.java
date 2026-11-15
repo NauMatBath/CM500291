@@ -7,6 +7,10 @@ public class Account {
 	private String accountName;
 	private double balance;
 
+	public String getAccountName() {
+		return accountName;
+	}
+
 	public Account(String accountName, double balance) { // In the future we should update this so new accounts start with balance 0.
 		// Check the account name is not empty and the starting balance is zero or more.
 		this.accountName = accountName;

@@ -67,6 +67,15 @@ public class Customer {
 		// Check that the account name is not already used by this customer.
 		accounts.add(account);		
 	}
+
+	public Account findAccount(String accountName) {
+		for (Account account : accounts) {
+			if (account.getAccountName().equals(accountName)) {
+				return account;
+			}
+		}
+		return null;
+	}
 	
 	// Add deleteAccount(accountName), if balance in the account is 0 delete automatically, 
 	// else if balance > 0 && the user has more than one account ask to transfer remaining balance to another account.
