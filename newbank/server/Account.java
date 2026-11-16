@@ -17,8 +17,6 @@ public class Account {
 	private final AccountType accountType;
 	
 	private String accountName;
-	// Keep balances within the range supported by the existing double getter.
-	private static final BigDecimal MAX_BALANCE = BigDecimal.valueOf(Double.MAX_VALUE);
 	private BigDecimal balance;
 
 	public String getAccountName() {
@@ -51,23 +49,18 @@ public class Account {
 	
 	@Override
 	public String toString() {
-		return accountName + ": " + balance.toPlainString();
+		return accountName + ": " + getBalance().toPlainString();
 	}
 
-	//check the current balance.
-	public double getBalance(){
-		return balance.doubleValue();
+	public BigDecimal getBalance() {
+		return balance;
 	}
 
 	public boolean deposit(BigDecimal amount) {
 		if (!isPositiveMoney(amount)) {
 			return false;
 		}
-		BigDecimal newBalance = balance.add(amount);
-		if (newBalance.compareTo(MAX_BALANCE) > 0) {
-			return false;
-		}
-		balance = newBalance.setScale(2);
+		balance = getBalance().add(amount).setScale(2);
 		return true;
 	}
 
@@ -75,12 +68,12 @@ public class Account {
 		if (!canWithdraw(amount)) {
 			return false;
 		}
-		balance = balance.subtract(amount).setScale(2);
+		balance = getBalance().subtract(amount).setScale(2);
 		return true;
 	}
 
 	boolean canWithdraw(BigDecimal amount) {
-		return isPositiveMoney(amount) && balance.compareTo(amount) >= 0;
+		return isPositiveMoney(amount) && getBalance().compareTo(amount) >= 0;
 	}
 
 	private static boolean isPositiveMoney(BigDecimal amount) {
