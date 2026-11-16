@@ -1,4 +1,7 @@
 package newbank.server;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 //Represents ONE bank account
@@ -14,7 +17,9 @@ public class Account {
 	private final AccountType accountType;
 	
 	private String accountName;
-	private double balance;
+	// Keep balances within the range supported by the existing double getter.
+	private static final BigDecimal MAX_BALANCE = BigDecimal.valueOf(Double.MAX_VALUE);
+	private BigDecimal balance;
 
 	public String getAccountName() {
 		return accountName;
@@ -32,7 +37,7 @@ public class Account {
 
 		this.accountId = UUID.randomUUID().toString();
 		this.accountName = accountName;
-		this.balance = balance;
+		this.balance = BigDecimal.valueOf(balance).setScale(2, RoundingMode.UNNECESSARY);
 		this.accountType = accountType;
 	}
 
@@ -44,30 +49,42 @@ public class Account {
 		return accountType;
 	}
 	
+	@Override
 	public String toString() {
-		// Display the balance with two decimal places.
-		return (accountName + ": " + balance);
+		return accountName + ": " + balance.toPlainString();
 	}
 
 	//check the current balance.
 	public double getBalance(){
-		return balance;
+		return balance.doubleValue();
 	}
 
-	public boolean deposit(double amount){
-		if(amount <= 0 || !Double.isFinite(amount)){
+	public boolean deposit(BigDecimal amount) {
+		if (!isPositiveMoney(amount)) {
 			return false;
 		}
-		balance += amount;
+		BigDecimal newBalance = balance.add(amount);
+		if (newBalance.compareTo(MAX_BALANCE) > 0) {
+			return false;
+		}
+		balance = newBalance.setScale(2);
 		return true;
 	}
 
-	public boolean withdraw(double amount){
-		if (amount <= 0 || balance < amount || !Double.isFinite(amount)){
+	public boolean withdraw(BigDecimal amount) {
+		if (!canWithdraw(amount)) {
 			return false;
 		}
-		balance -= amount;
+		balance = balance.subtract(amount).setScale(2);
 		return true;
+	}
+
+	boolean canWithdraw(BigDecimal amount) {
+		return isPositiveMoney(amount) && balance.compareTo(amount) >= 0;
+	}
+
+	private static boolean isPositiveMoney(BigDecimal amount) {
+		return amount != null && amount.signum() > 0 && amount.stripTrailingZeros().scale() <= 2;
 	}
 
 	// Add renameAccount(newName).

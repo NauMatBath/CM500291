@@ -1,6 +1,12 @@
 package newbank.server;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 
 //contains the banking data and business logic.
 public class NewBank {
@@ -62,52 +68,176 @@ public class NewBank {
 	}
 
 
-	public static boolean isValidAmount(String amount)
-	{
-		/*
-		  decimal validator that accepts a digit followed by
-		  either nothing or 1-2 decimal points.
-		 */
-		if(amount == null) return false;
-
-		return amount.matches("\\d+(\\.\\d{1,2})?");
+	public static boolean isValidAmount(String amount) {
+		return amount != null
+				&& amount.matches("[0-9]+(\\.[0-9]{2})?")
+				&& new BigDecimal(amount).signum() > 0;
 	}
 
 	// commands from the NewBank customer are processed in this method
 	// Check for missing details and invalid amounts.
-	public synchronized String processRequest(CustomerID customer, String request) {
-		if(customers.containsKey(customer.getKey())) {
+	String processRequest(CustomerID customer, String request, BufferedReader in, PrintWriter out) throws IOException {
+		synchronized (this) {
+			if (request == null || !customers.containsKey(customer.getKey())) {
+				return "FAIL";
+			}
+		}
 
-			switch(request) {
-			case "SHOWMYACCOUNTS" : return showMyAccounts(customer);
-			case "DEPOSIT" : return depositAmount(customer);
-			case "WITHDRAW" : return withdrawAmount(customer);
+		switch (request) {
+			case "1":
+			case "SHOWMYACCOUNTS":
+				return showMyAccounts(customer);
+			case "2":
+			case "DEPOSIT":
+				return depositAmount(customer, in, out);
+			case "3":
+			case "WITHDRAW":
+				return withdrawAmount(customer, in, out);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Add payCustomer(customer, recipient, amount) for PAY.
 			// Only move or pay positive amounts when enough money is available.
 			// Return a helpful message when a command is not recognised.
 
-			// Consider also changing this to a numeric selection rather than inputting whole strings. Makes it 
-			// easier for validation on our end.
 			default : return "FAIL";
-			}
 		}
-		return "FAIL";
 	}
 	
-	private String showMyAccounts(CustomerID customer) {
-		return (customers.get(customer.getKey())).accountsToString();
+	private synchronized String showMyAccounts(CustomerID customer) {
+		String accounts = customers.get(customer.getKey()).accountsToString();
+		return accounts.isEmpty() ? "You have no accounts." : accounts;
 	}
 
-	//deposits a 0-2 decimal amount into a specific account
-	private String depositAmount(CustomerID customer){
-		return "Menu needs to be implemented";
+	private synchronized List<Account> getAccounts(CustomerID customerId) {
+		Customer customer = customers.get(customerId.getKey());
+		return customer == null ? Collections.emptyList() : customer.getAccounts();
 	}
 
-	//withdraws a 0-2 decimal amount into a specific account
-	private String withdrawAmount(CustomerID customer){
-		return "Menu needs to be implemented";
+	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null || !confirm("Confirm deposit of " + amount.toPlainString()
+				+ " into " + account.getAccountName(), in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			if (!getAccounts(customer).contains(account)) {
+				return "That account is no longer available.";
+			}
+			if (!account.deposit(amount)) {
+				return "Deposit could not be completed.";
+			}
+			return "Deposit successful. New balance for " + account;
+		}
+	}
+
+	private String withdrawAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null) {
+			return null;
+		}
+
+		String insufficientFunds = "Withdrawal declined. Insufficient funds.";
+		synchronized (this) {
+			if (!account.canWithdraw(amount)) {
+				return insufficientFunds;
+			}
+		}
+
+		if (!confirm("Confirm withdrawal of " + amount.toPlainString()
+				+ " from " + account.getAccountName(), in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			if (!getAccounts(customer).contains(account)) {
+				return "That account is no longer available.";
+			}
+			if (!account.withdraw(amount)) {
+				return insufficientFunds;
+			}
+			return "Withdrawal successful. New balance for " + account;
+		}
+	}
+
+	private boolean confirm(String prompt, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println(prompt + "? (yes/no)");
+		String confirmation;
+		while ((confirmation = in.readLine()) != null) {
+			confirmation = confirmation.trim();
+			if (confirmation.equalsIgnoreCase("yes") || confirmation.equalsIgnoreCase("y")) {
+				return true;
+			}
+			if (confirmation.equalsIgnoreCase("no") || confirmation.equalsIgnoreCase("n")) {
+				out.println();
+				out.println("Transaction cancelled.");
+				return false;
+			}
+			out.println();
+			out.println("Please enter yes or no.");
+		}
+		return false;
+	}
+
+	private Account selectAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		List<Account> accounts = getAccounts(customer);
+		out.println();
+		if (accounts.isEmpty()) {
+			out.println("You have no accounts.");
+			return null;
+		}
+
+		out.println("Your accounts");
+		for (int i = 0; i < accounts.size(); i++) {
+			out.println((i + 1) + " - " + accounts.get(i));
+		}
+		out.println();
+		out.println("Enter an account number, or 0 to cancel:");
+
+		String input;
+		while ((input = in.readLine()) != null) {
+			try {
+				int choice = Integer.parseInt(input.trim());
+				if (choice == 0) {
+					out.println();
+					out.println("Transaction cancelled.");
+					return null;
+				}
+				if (choice > 0 && choice <= accounts.size()) {
+					return accounts.get(choice - 1);
+				}
+			} catch (NumberFormatException e) {
+			}
+			out.println();
+			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+		}
+		return null;
+	}
+
+	private BigDecimal readAmount(BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Enter a positive amount:");
+		String input;
+		while ((input = in.readLine()) != null) {
+			input = input.trim();
+			if (isValidAmount(input)) {
+				return new BigDecimal(input).setScale(2);
+			}
+			out.println();
+			out.println("Enter a positive whole amount or use exactly two decimal places:");
+		}
+		return null;
 	}
 
 // Add saveData() to save customers, accounts and balances to a file.

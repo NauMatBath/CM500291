@@ -5,6 +5,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.StringJoiner;
 import java.util.UUID;
 
 // Holds all accounts belonging to one customer
@@ -55,17 +57,20 @@ public class Customer {
 	}
 	
 	public String accountsToString() {
-		// Display each account on a separate line.
-		String s = "";
-		for(Account a : accounts) {
-			s += a.toString();
+		StringJoiner accountList = new StringJoiner("\n");
+		for (Account account : accounts) {
+			accountList.add(account.toString());
 		}
-		return s;
+		return accountList.toString();
 	}
 
 	public void addAccount(Account account) {
 		// Check that the account name is not already used by this customer.
 		accounts.add(account);		
+	}
+
+	List<Account> getAccounts() {
+		return new ArrayList<>(accounts);
 	}
 
 	public Account findAccount(String accountName) {
