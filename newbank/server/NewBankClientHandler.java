@@ -38,18 +38,27 @@ public class NewBankClientHandler extends Thread{
 
 			CustomerID customer = bank.checkLogInDetails(userName, password);
 			// Let the customer retry a wrong password, up to three attempts. NEEDS IMPLEMENTING
-			if(customer != null) {
-				out.println("Log In Successful. What do you want to do?");
-				while(true) {
-					// Stop reading when the customer disconnects or logs out. NEEDS IMPLEMENTING
-					String request = in.readLine();
-					System.out.println("Request from " + customer.getKey());
-					String responce = bank.processRequest(customer, request);
-					out.println(responce);
-				}
-			}
-			else {
+			if (customer == null) {
 				out.println("Log In Failed");
+				return;
+			}
+			out.println("Log In Successful. What do you want to do?");
+			while (true) {
+				out.println();
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Exit");
+				out.println();
+				out.println("Enter number:");
+				String request = in.readLine();
+				if (request == null || request.trim().equals("4")) {
+					return;
+				}
+
+				System.out.println("Request from " + customer.getKey());
+				String response = bank.processRequest(customer, request.trim(), in, out);
+				if (response != null) {
+					out.println();
+					out.println(response);
+				}
 			}
 		} catch (IOException e) {
 			e.printStackTrace();
