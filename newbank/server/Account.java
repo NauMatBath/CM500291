@@ -43,7 +43,7 @@ public class Account {
 		return accountId;
 	}
 
-	public AccountType geAccountType() {
+	public AccountType getAccountType() {
 		return accountType;
 	}
 	
@@ -74,6 +74,26 @@ public class Account {
 
 	boolean canWithdraw(BigDecimal amount) {
 		return isPositiveMoney(amount) && getBalance().compareTo(amount) >= 0;
+	}
+
+	boolean canPay(BigDecimal amount) {
+		return isPositiveMoney(amount) && getBalance().compareTo(amount) >= 0;
+	}
+
+	public boolean makePayment(BigDecimal amount) {
+		if (!canPay(amount)) {
+			return false;
+		}
+		balance = getBalance().subtract(amount).setScale(2);
+		return true;
+	}
+
+	public boolean receivePayment(BigDecimal amount) {
+		if (!isPositiveMoney(amount)) {
+			return false;
+		}
+		balance = getBalance().add(amount).setScale(2);
+		return true;
 	}
 
 	private static boolean isPositiveMoney(BigDecimal amount) {

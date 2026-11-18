@@ -93,9 +93,10 @@ public class NewBank {
 			case "3":
 			case "WITHDRAW":
 				return withdrawAmount(customer, in, out);
+			case "4":
+				return payCustomer(customer, in, out);
 			// Add createAccount(customer, accountName) for NEWACCOUNT.
 			// Add moveMoney(customer, amount, from, to) for MOVE.
-			// Add payCustomer(customer, recipient, amount) for PAY.
 			// Only move or pay positive amounts when enough money is available.
 			// Return a helpful message when a command is not recognised.
 
@@ -194,13 +195,101 @@ public class NewBank {
 		List<Account> accounts = getAccounts(customer);
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("You have no accounts.");
+			out.println("No accounts exist.");
 			return null;
 		}
 
-		out.println("Your accounts");
+		out.println("Accounts");
 		for (int i = 0; i < accounts.size(); i++) {
 			out.println((i + 1) + " - " + accounts.get(i));
+		}
+		out.println();
+		out.println("Enter an account number, or 0 to cancel:");
+
+		String input;
+		while ((input = in.readLine()) != null) {
+			try {
+				int choice = Integer.parseInt(input.trim());
+				if (choice == 0) {
+					out.println();
+					out.println("Transaction cancelled.");
+					return null;
+				}
+				if (choice > 0 && choice <= accounts.size()) {
+					return accounts.get(choice - 1);
+				}
+			} catch (NumberFormatException e) {
+			}
+			out.println();
+			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+		}
+		return null;
+	}
+
+	private String payCustomer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException{
+		out.println("Please enter the username of the user who you would like to pay"); 
+		String receiverUserName = in.readLine();
+		if(receiverUserName == null){
+			return null;
+		}
+		else{
+			receiverUserName = receiverUserName.trim();
+		}
+		Customer receiver = findCustomerByUsername(receiverUserName);
+
+		CustomerID receiverID = new CustomerID(receiver.getCustomerId());
+		out.println("Please confirm the users account that you would like to pay into"); 
+		Account payIntoAccount = selectAccountToReceiveMoney(receiverID, in, out);
+		if (payIntoAccount == null){
+			return null;
+		}
+		
+		out.println("Please select the account you wish to pay from"); 
+		Account payFromAccount = selectAccount(customer, in, out);
+		if (payFromAccount == null){
+			return null;
+		}
+
+		out.println("Please confirm the transaction value"); 
+		BigDecimal amount = readAmount(in, out);
+		if(amount == null){
+			return null;
+		}
+
+		if(!confirm("Confirm payment of " + amount.toPlainString() + " to " + receiverUserName + " from " + payFromAccount.getAccountName(), in, out)){
+			return null;
+		}
+
+		synchronized (this){
+			if((!getAccounts(customer).contains(payFromAccount)) || (!getAccounts(receiverID).contains(payIntoAccount))){
+				return "That account is no longer available";
+			}
+			if((customer.getKey()).equals(receiverID.getKey())){
+				return "Payment must be made to another customer account, not your own";
+			}
+			if(!payFromAccount.canPay(amount)){
+				return "Payment declined. Insufficient funds";
+			}
+			else{
+				payFromAccount.makePayment(amount);
+				payIntoAccount.receivePayment(amount);
+				return ("Payment successful. New balance for " + payFromAccount.getAccountName() + " is " + payFromAccount.getBalance());
+			}
+		}
+	}
+
+	// New account selection method, that hides the balance of the customer account to receive the payment
+	private Account selectAccountToReceiveMoney(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		List<Account> accounts = getAccounts(customer);
+		out.println();
+		if (accounts.isEmpty()) {
+			out.println("No accounts exist.");
+			return null;
+		}
+
+		out.println("Accounts");
+		for (int i = 0; i < accounts.size(); i++) {
+			out.println((i + 1) + " - " + accounts.get(i).getAccountName());
 		}
 		out.println();
 		out.println("Enter an account number, or 0 to cancel:");
