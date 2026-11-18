@@ -11,9 +11,6 @@ public class NewBankClientHandler extends Thread{
 
 	// Add showHelp() to list available commands.
 	
-	// Add fields: int loginAttempts, boolean loggedIn.
-	// we can then implement a functionality to lock login attempts for 5mins if credentials are entered incorrect
-	// for 3 times in a row
 	private NewBank bank;
 	private BufferedReader in;
 	private PrintWriter out;
@@ -26,22 +23,28 @@ public class NewBankClientHandler extends Thread{
 	
 	private void logIn(){ // Log in method, called at runtime
 		try {
-			// ask for user name
-			out.println("Enter Username");
-			// Stop if the customer disconnects during login. NEEDS IMPLEMENTING
-			String userName = in.readLine();
+			CustomerID customer = null;
+			while (customer == null) {
+				out.println("Enter Username");
+				String userName = in.readLine();
+				if (userName == null) {
+					return;
+				}
 
-			// ask for password
-			out.println("Enter Password");
-			String password = in.readLine();
-			out.println("Checking Details...");
+				out.println("Enter Password");
+				String password = in.readLine();
+				if (password == null) {
+					return;
+				}
+				out.println("Checking Details...");
 
-			CustomerID customer = bank.checkLogInDetails(userName, password);
-			// Let the customer retry a wrong password, up to three attempts. NEEDS IMPLEMENTING
-			if (customer == null) {
-				out.println("Log In Failed");
-				return;
+				customer = bank.checkLogInDetails(userName, password);
+				if (customer == null) {
+					out.println("Log In Failed");
+					out.println();
+				}
 			}
+
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
