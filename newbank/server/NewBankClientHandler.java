@@ -30,18 +30,35 @@ public class NewBankClientHandler extends Thread{
 				if (userName == null) {
 					return;
 				}
-
-				out.println("Enter Password");
-				String password = in.readLine();
-				if (password == null) {
+				if (!bank.usernameExists(userName)) {
+					out.println("Username not found. Please try again.");
+					out.println();
+					continue;
+				}
+				if (bank.getLoginAttemptsRemaining(userName) == 0) {
+					out.println("Your account is locked. Closing connection.");
 					return;
 				}
-				out.println("Checking Details...");
 
-				customer = bank.checkLogInDetails(userName, password);
-				if (customer == null) {
-					out.println("Log In Failed");
-					out.println();
+				while (customer == null) {
+					out.println("Enter Password");
+					String password = in.readLine();
+					if (password == null) {
+						return;
+					}
+					out.println("Checking Details...");
+
+					customer = bank.checkLogInDetails(userName, password);
+					if (customer == null) {
+						int attemptsRemaining = bank.getLoginAttemptsRemaining(userName);
+						out.println("Log In Failed");
+						out.println(attemptsRemaining + " attempts remaining");
+						out.println();
+						if (attemptsRemaining == 0) {
+							out.println("Your account is locked. Closing connection.");
+							return;
+						}
+					}
 				}
 			}
 
