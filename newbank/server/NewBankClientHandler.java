@@ -7,13 +7,13 @@ import java.io.PrintWriter;
 import java.net.Socket;
 
 public class NewBankClientHandler extends Thread{
-	// Add logout() to end the session.
 
 	// Add showHelp() to list available commands.
 	
 	private NewBank bank;
 	private BufferedReader in;
 	private PrintWriter out;
+	boolean menuShown = true;
 
 	public NewBankClientHandler(Socket s) throws IOException {
 		bank = NewBank.getBank();
@@ -65,12 +65,18 @@ public class NewBankClientHandler extends Thread{
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Log out\n6 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
-				if (request == null || request.trim().equals("5")) {
+				if (request.trim().equals("5")) {
+					out.println("You have been logged out\n");
 					return;
+				}		
+				if (request == null || request.trim().equals("6")) {
+					out.println("You have exited the application\n");	
+					menuShown = false;
+					return; // Connection closing is handled later
 				}
 
 				System.out.println("Request from " + customer.getKey());
@@ -138,7 +144,6 @@ public class NewBankClientHandler extends Thread{
 	}
 
 	private void handleWelcomeMenu(){
-		boolean menuShown = true;
 		try{
 			while(menuShown){ // Shows a persistent menu, allowing for invalid entries
 			out.println("Welcome to NewBank\nPlease enter the number and press enter\n1 - to Log in\n2 - to Register\n3 - to exit\nEnter number:");
@@ -146,7 +151,6 @@ public class NewBankClientHandler extends Thread{
 			switch(x){
 				case "1":
 					logIn();
-					menuShown = false;
 					break;
 				case "2":
 					registerCustomer();
