@@ -19,6 +19,8 @@ public class Customer {
 	private String username;
 	private String password;
 	private final String customerID = UUID.randomUUID().toString();
+	private static final int MAX_LOGIN_ATTEMPTS = 3;
+	private int failedLoginAttempts;
 	
 	public Customer(String username, String password) 
 	{
@@ -54,6 +56,20 @@ public class Customer {
 	public boolean checkPassword(String input) 
 	{
 		return password.equals(hash(input));
+	}
+
+	int getLoginAttemptsRemaining() {
+		return MAX_LOGIN_ATTEMPTS - failedLoginAttempts;
+	}
+
+	void recordFailedLogin() {
+		if (failedLoginAttempts < MAX_LOGIN_ATTEMPTS) {
+			failedLoginAttempts++;
+		}
+	}
+
+	void resetLoginAttempts() {
+		failedLoginAttempts = 0;
 	}
 	
 	public String accountsToString() {
