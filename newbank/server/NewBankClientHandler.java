@@ -91,14 +91,16 @@ public class NewBankClientHandler extends Thread{
 		}
 	}
 
-	private Customer registerCustomer() throws IOException{
+	private void registerCustomer() throws IOException {
 		String username = registerUsername();
 		String password = registerPassword();
-		out.println("Congratulations, you have successfully registered!\n"); 
-		// NEEDS IMPLEMENTING. After registration, it returns to the Welcome Menu with 3 options. 
-		// Ideally, would go to a "create account" menu / look at accounts etc.
-		return new Customer(username, password);		
-	} 
+		if (bank.registerCustomer(username, password)) {
+			out.println("Congratulations, you have successfully registered!\n");
+		} 
+		else {
+			out.println("Registration failed: username taken or data could not be saved.\n");
+		}
+	}
 
 	private String registerUsername() throws IOException{
         while (true){ // loops infinitely until something exits 
@@ -107,13 +109,15 @@ public class NewBankClientHandler extends Thread{
 			if(inputUsername == null){
 				throw new IOException("Disconnected");
 			}
-            if (inputUsername.length() < 4){
-                out.println("Error: Username is too short, please try again");
-            }
-			// NEEDS IMPLEMENTING. Check to see if name already exists
-			else{
-				return inputUsername; 
-            }
+            if (inputUsername.length() < 4) {
+				out.println("Error: Username is too short, please try again");
+			} 
+			else if (bank.usernameExists(inputUsername)) {
+				out.println("Error: Username is already taken");
+			} 
+			else {
+				return inputUsername;
+			}
 		}
 	}
 
