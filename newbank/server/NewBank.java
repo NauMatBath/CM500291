@@ -56,15 +56,26 @@ public class NewBank {
 
 	// Check both username and password when logging in.
 
-	public synchronized CustomerID checkLogInDetails(String userName, String password) 
-	{
+	public synchronized boolean usernameExists(String userName) {
+		return findCustomerByUsername(userName) != null;
+	}
+
+	public synchronized int getLoginAttemptsRemaining(String userName) {
 		Customer customer = findCustomerByUsername(userName);
-		if(null != customer && customer.checkPassword(password)) 
-			{
-				// password check here
-				return new CustomerID(customer.getCustomerId());
-			}
-		return null;
+		return customer == null ? 0 : customer.getLoginAttemptsRemaining();
+	}
+
+	public synchronized CustomerID checkLogInDetails(String userName, String password) {
+		Customer customer = findCustomerByUsername(userName);
+		if (customer == null || password == null || customer.getLoginAttemptsRemaining() == 0) {
+			return null;
+		}
+		if (!customer.checkPassword(password)) {
+			customer.recordFailedLogin();
+			return null;
+		}
+		customer.resetLoginAttempts();
+		return new CustomerID(customer.getCustomerId());
 	}
 
 

@@ -7,16 +7,13 @@ import java.io.PrintWriter;
 import java.net.Socket;
 
 public class NewBankClientHandler extends Thread{
-	// Add logout() to end the session.
 
 	// Add showHelp() to list available commands.
 	
-	// Add fields: int loginAttempts, boolean loggedIn.
-	// we can then implement a functionality to lock login attempts for 5mins if credentials are entered incorrect
-	// for 3 times in a row
 	private NewBank bank;
 	private BufferedReader in;
 	private PrintWriter out;
+	boolean menuShown = true;
 
 	public NewBankClientHandler(Socket s) throws IOException {
 		bank = NewBank.getBank();
@@ -26,31 +23,60 @@ public class NewBankClientHandler extends Thread{
 	
 	private void logIn(){ // Log in method, called at runtime
 		try {
-			// ask for user name
-			out.println("Enter Username");
-			// Stop if the customer disconnects during login. NEEDS IMPLEMENTING
-			String userName = in.readLine();
+			CustomerID customer = null;
+			while (customer == null) {
+				out.println("Enter Username");
+				String userName = in.readLine();
+				if (userName == null) {
+					return;
+				}
+				if (!bank.usernameExists(userName)) {
+					out.println("Username not found. Please try again.");
+					out.println();
+					continue;
+				}
+				if (bank.getLoginAttemptsRemaining(userName) == 0) {
+					out.println("Your account is locked. Closing connection.");
+					return;
+				}
 
-			// ask for password
-			out.println("Enter Password");
-			String password = in.readLine();
-			out.println("Checking Details...");
+				while (customer == null) {
+					out.println("Enter Password");
+					String password = in.readLine();
+					if (password == null) {
+						return;
+					}
+					out.println("Checking Details...");
 
-			CustomerID customer = bank.checkLogInDetails(userName, password);
-			// Let the customer retry a wrong password, up to three attempts. NEEDS IMPLEMENTING
-			if (customer == null) {
-				out.println("Log In Failed");
-				return;
+					customer = bank.checkLogInDetails(userName, password);
+					if (customer == null) {
+						int attemptsRemaining = bank.getLoginAttemptsRemaining(userName);
+						out.println("Log In Failed");
+						out.println(attemptsRemaining + " attempts remaining");
+						out.println();
+						if (attemptsRemaining == 0) {
+							out.println("Your account is locked. Closing connection.");
+							return;
+						}
+					}
+				}
 			}
+
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Create Account\n6 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Create Account\n6 - Log out\n7 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
-				if (request == null || request.trim().equals("6")) {
+				if (request != null && request.trim().equals("6")) {
+					out.println("You have been logged out\n");
 					return;
+				}		
+				if (request == null || request.trim().equals("7")) {
+					out.println("You have exited the application\n");	
+					menuShown = false;
+					return; // Connection closing is handled later
 				}
 
 				System.out.println("Request from " + customer.getKey());
@@ -118,7 +144,6 @@ public class NewBankClientHandler extends Thread{
 	}
 
 	private void handleWelcomeMenu(){
-		boolean menuShown = true;
 		try{
 			while(menuShown){ // Shows a persistent menu, allowing for invalid entries
 			out.println("Welcome to NewBank\nPlease enter the number and press enter\n1 - to Log in\n2 - to Register\n3 - to exit\nEnter number:");
@@ -126,7 +151,6 @@ public class NewBankClientHandler extends Thread{
 			switch(x){
 				case "1":
 					logIn();
-					menuShown = false;
 					break;
 				case "2":
 					registerCustomer();
