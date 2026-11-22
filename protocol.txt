@@ -6,9 +6,18 @@ SHOWMYACCOUNTS
 Returns a list of all the customers accounts along with their current balance 
 e.g. Main: 1000.0 
 
-NEWACCOUNT <Name>
-e.g. NEWACCOUNT Savings
-Returns SUCCESS or FAIL
+NEWACCOUNT
+Select 5 from banking menu.
+Prompts for account type : 1 = Savings, 2 = Current, 0 = Cancel.
+Prompts user to input an account name, or 0 to cancel.
+
+Account names must contain 1-30 characters.
+Names must be unique within the customers account list (these are case-sensitive)
+Multiple accounts of the same type are permitted.
+
+Creates an account with an initial balance of 0.00 and notifies the user of success.
+Invalid or duplicate names show an error and return user to the account type selection.
+Cancelling returns user to the banking menu.
 
 MOVE <Amount> <From> <To>
 e.g. MOVE 100 Main Savings 

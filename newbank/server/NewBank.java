@@ -106,7 +106,9 @@ public class NewBank {
 				return withdrawAmount(customer, in, out);
 			case "4":
 				return payCustomer(customer, in, out);
-			// Add createAccount(customer, accountName) for NEWACCOUNT.
+			case "5":
+			case "NEWACCOUNT":
+				return createAccount(customer, in, out);
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Only move or pay positive amounts when enough money is available.
 			// Return a helpful message when a command is not recognised.
@@ -123,6 +125,72 @@ public class NewBank {
 	private synchronized List<Account> getAccounts(CustomerID customerId) {
 		Customer customer = customers.get(customerId.getKey());
 		return customer == null ? Collections.emptyList() : customer.getAccounts();
+	}
+
+	// Prompts user for account type and name, then creates an account with a balance of 0.00.
+	private String createAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+
+		while (true) {
+			out.println("What type of account would you like to open?");
+			out.println("1 - Savings Account\n2 - Current Account\n0 - Cancel");
+
+			String choice = in.readLine();
+
+			if (choice == null) {
+				return null;
+			}
+
+			Account.AccountType accountType;
+			switch (choice.trim()) {
+				case "0":
+					return "Account creation cancelled.";
+				case "1":
+					accountType = Account.AccountType.SAVINGS;
+					break;
+				case "2":
+					accountType = Account.AccountType.CURRENT;
+					break;
+				default:
+					out.println("Invalid account type. Please select 1 for Savings, 2 for Current, or 0 to cancel.");
+					continue;
+			}
+
+			out.println("Enter an account name, or 0 to cancel:");
+			String accountName = in.readLine();
+
+			if (accountName == null) {
+				return null;
+			}
+
+			accountName = accountName.trim();
+
+			if (accountName.isEmpty()) {
+				out.println("Account name cannot be empty.");
+				continue;
+			}
+
+			if (accountName.equals("0")) {
+				return "Account creation cancelled.";
+			}
+
+			if (accountName.length() > 30) {
+				out.println("Account name cannot exceed 30 characters.");
+				continue;
+			}
+
+			// Checks to prevent duplicate account names for the same customer.
+			synchronized (this) {
+				Customer accountHolder = customers.get(customer.getKey());
+
+				if (accountHolder.findAccount(accountName) != null) {
+					out.println("You already have an account with that name. Choose a different name.");
+					continue;
+				}
+
+				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
+			}
+			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+		}
 	}
 
 	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
