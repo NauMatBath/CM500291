@@ -1,0 +1,476 @@
+
+package newbank.server;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+
+final class BankStorage {
+    private static final int FILE_VERSION = 1;
+    private BankStorage() { }
+
+    // Save all customers and accounts to a JSON file.
+    static void save(Path destination, Map<String, Customer> customers) throws IOException {
+        String json = toJson(customers);
+        Path absolute = destination.toAbsolutePath();
+        Path directory = absolute.getParent();
+        Path temporary = Files.createTempFile(directory, "NewBank_data-", ".tmp");
+
+        try {
+            Files.writeString(temporary, json, StandardCharsets.UTF_8);
+
+            try {
+                Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } 
+            catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } 
+        finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    // Load customers and accounts from an existing JSON file.
+    static Map<String, Customer> load(Path source) throws IOException {final Object parsed;
+        try {
+            parsed = new JsonParser(Files.readString(source, StandardCharsets.UTF_8)).parse();
+        } 
+        catch (IllegalArgumentException e) {throw new IOException("Invalid JSON in " + source + ": " + e.getMessage(), e);
+        }
+
+        try {
+            Map<String, Object> root = object(parsed, "root");
+            BigDecimal version = number(root.get("version"), "version");
+
+            if (version.compareTo(BigDecimal.valueOf(FILE_VERSION)) != 0) {
+                throw new IllegalArgumentException("Unsupported data version: " + version);
+            }
+
+            Map<String, Customer> loaded = new HashMap<>();
+            Set<String> usernames = new HashSet<>();
+            Set<String> accountIds = new HashSet<>();
+
+            for (Object entry : array(root.get("customers"), "customers")) {
+                Map<String, Object> item = object(entry, "customer");
+                String id = string(item.get("customerId"), "customerId");
+                String username = string(item.get("username"), "username");
+                String passwordHash = string(item.get("passwordHash"), "passwordHash");
+
+                if (!usernames.add(username)) {
+                    throw new IllegalArgumentException("Duplicate username: " + username);
+                }
+                Customer customer = new Customer(id, username, passwordHash);
+                Set<String> names = new HashSet<>();
+                for (Object accountValue : array(item.get("accounts"), "accounts")) {
+                    Map<String, Object> accountJson = object(accountValue, "account");
+                    String accountId = string(accountJson.get("accountId"), "accountId");
+                    String accountName = string(accountJson.get("accountName"), "accountName");
+                    String type = string(accountJson.get("accountType"), "accountType");
+                    String balanceText = string(accountJson.get("balance"), "balance");
+
+                    if (!accountIds.add(accountId) || !names.add(accountName)) {
+                        throw new IllegalArgumentException("Repeated account ID or name: " + accountName);
+                    }
+
+                    Account account = new Account(accountId, accountName, new BigDecimal(balanceText), Account.AccountType.valueOf(type));
+                    customer.addAccount(account);
+                }
+
+                if (loaded.putIfAbsent(customer.getCustomerId(), customer) != null) {
+                    throw new IllegalArgumentException("Duplicate customer ID: " + id);
+                }
+            }
+
+            return loaded;
+
+        } 
+        catch (RuntimeException e) {
+            throw new IOException("Invalid bank data in " + source + ": " + e.getMessage(), e);
+        }
+    }
+
+    // Convert the bank's customer map into JSON text.
+    private static String toJson(Map<String, Customer> customers) {
+        StringBuilder out = new StringBuilder();
+        out.append("{\n  \"version\": ").append(FILE_VERSION).append(",\n  \"customers\": [\n");
+        boolean firstCustomer = true;
+
+        for (Customer c : customers.values()) {
+            if (!firstCustomer) {
+                out.append(",\n");
+            }
+            firstCustomer = false;
+            out.append("    {\n      \"customerId\": ");
+            quoted(out, c.getCustomerId());
+            out.append(",\n      \"username\": ");
+            quoted(out, c.getUsername());
+            out.append(",\n      \"passwordHash\": ");
+            quoted(out, c.getPasswordHash());
+            out.append(",\n      \"accounts\": [\n");
+            boolean firstAccount = true;
+
+            for (Account a : c.getAccounts()) {
+                if (!firstAccount) {
+                    out.append(",\n");
+                }
+                firstAccount = false;
+                out.append("        {\"accountId\": ");
+                quoted(out, a.getAccountId());
+                out.append(", \"accountName\": ");
+                quoted(out, a.getAccountName());
+                out.append(", \"accountType\": ");
+                quoted(out, a.getAccountType().name());
+                out.append(", \"balance\": ");
+                quoted(out, a.getBalance().toPlainString());
+                out.append("}");
+            }
+            out.append("\n      ]\n    }");
+        }
+        out.append("\n  ]\n}\n");
+        return out.toString();
+    }
+
+    // Escape text correctly when writing JSON strings.
+    private static void quoted(StringBuilder out, String value) {
+        out.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            switch (ch) {
+                case '"':
+                    out.append("\\\"");
+                    break;
+                case '\\':
+                    out.append("\\\\");
+                    break;
+                case '\b':
+                    out.append("\\b");
+                    break;
+                case '\f':
+                    out.append("\\f");
+                    break;
+                case '\n':
+                    out.append("\\n");
+                    break;
+                case '\r':
+                    out.append("\\r");
+                    break;
+                case '\t':
+                    out.append("\\t");
+                    break;
+                default:
+                    if (ch < 0x20) {
+                        out.append(String.format("\\u%04x", (int) ch));
+                    }
+                    else {
+                        out.append(ch);
+                    }
+            }
+        }
+        out.append('"');
+    }
+
+    // Check that a JSON value is an object.
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> object(Object v, String field) {
+        if (!(v instanceof Map)) {
+            throw new IllegalArgumentException("Expected object: " + field);
+        }
+        return (Map<String, Object>) v;
+    }
+
+    // Check that a JSON value is an array.
+    private static List<?> array(Object v, String field) {
+        if (!(v instanceof List)) {
+            throw new IllegalArgumentException("Expected array: " + field);
+        }
+        return (List<?>) v;
+    }
+
+    // Check that a JSON value is a non-empty string.
+    private static String string(Object v, String field) {
+        if (!(v instanceof String) || ((String) v).isBlank()) {
+            throw new IllegalArgumentException("Expected non-empty string: " + field);
+        }
+        return (String) v;
+    }
+
+    // Check that a JSON value is a number.
+    private static BigDecimal number(Object v, String field) {
+        if (!(v instanceof BigDecimal)) {
+            throw new IllegalArgumentException("Expected number: " + field);
+        }
+        return (BigDecimal) v;
+    }
+
+    // Built-in JSON parser implementation.
+    private static final class JsonParser {
+        private final String input;
+        private int index;
+        JsonParser(String input) {
+            this.input = input;
+        }
+        Object parse() {
+            Object value = value(0);
+            whitespace();
+
+            if (index != input.length()) {
+                error("Unexpected trailing text");
+            }
+            return value;
+        }
+
+        private Object value(int depth) {
+            if (depth > 48) {
+                error("JSON nesting too deep");
+            }
+
+            whitespace();
+
+            if (index >= input.length()) {
+                error("Unexpected end of JSON");
+            }
+            char ch = input.charAt(index);
+            if (ch == '{') {
+                return object(depth + 1);
+            }
+            if (ch == '[') {
+                return array(depth + 1);
+            }
+            if (ch == '"') {
+                return string();
+            }
+            if (ch == 't') {
+                literal("true");
+                return Boolean.TRUE;
+            }
+            if (ch == 'f') {
+                literal("false");
+                return Boolean.FALSE;
+            }
+            if (ch == 'n') {
+                literal("null");
+                return null;
+            }
+            if (ch == '-' || (ch >= '0' && ch <= '9')) {
+                return number();
+            }
+            error("Unexpected character");
+            return null;
+        }
+
+        private Map<String, Object> object(int depth) {
+            take('{');
+            Map<String, Object> result = new LinkedHashMap<>();
+            whitespace();
+            if (next('}')) {
+                return result;
+            }
+            do {
+                whitespace();
+                if (index >= input.length() || input.charAt(index) != '"') {
+                    error("Expected quoted key");
+                }
+
+                String key = string();
+                whitespace();
+                take(':');
+                Object val = value(depth);
+
+                if (result.containsKey(key)) {
+                    error("Duplicate JSON key");
+                }
+                result.put(key, val);
+                whitespace();
+
+                if (next('}')) {
+                    return result;
+                }
+                take(',');
+            } while (true);
+        }
+
+        private List<Object> array(int depth) {
+            take('[');
+            List<Object> result = new ArrayList<>();
+            whitespace();
+
+            if (next(']')) {
+                return result;
+            }
+            do {
+                result.add(value(depth));
+                whitespace();
+
+                if (next(']')) {
+                    return result;
+                }
+                take(',');
+            } while (true);
+        }
+
+        private String string() {
+            take('"');
+            StringBuilder result = new StringBuilder();
+            while (index < input.length()) {
+                char ch = input.charAt(index++);
+
+                if (ch == '"') {
+                    return result.toString();
+                }
+                if (ch < 0x20) {
+                    error("Unescaped control character");
+                }
+                if (ch != '\\') {
+                    result.append(ch);
+                    continue;
+                }
+                if (index >= input.length()) {
+                    error("Incomplete string escape");
+                }
+
+                char esc = input.charAt(index++);
+
+                switch (esc) {
+                    case '"':
+                        result.append('"');
+                        break;
+                    case '\\':
+                        result.append('\\');
+                        break;
+                    case '/':
+                        result.append('/');
+                        break;
+                    case 'b':
+                        result.append('\b');
+                        break;
+                    case 'f':
+                        result.append('\f');
+                        break;
+                    case 'n':
+                        result.append('\n');
+                        break;
+                    case 'r':
+                        result.append('\r');
+                        break;
+                    case 't':
+                        result.append('\t');
+                        break;
+                    case 'u':
+                        if (index + 4 > input.length()) {
+                            error("Incomplete Unicode escape");
+                        }
+
+                        try {
+                            result.append((char) Integer.parseInt(input.substring(index, index + 4), 16));
+                        }
+                        catch (NumberFormatException e) {
+                            error("Bad Unicode escape");
+                        }
+
+                        index += 4;
+                        break;
+                    default:
+                        error("Invalid string escape");
+                }
+            }
+            error("Unterminated string");
+            return "";
+        }
+
+        private BigDecimal number() {
+            int start = index;
+            next('-');
+
+            if (next('0')) {
+                // Leading zeroes are rejected by later parsing.
+            }
+            else {
+                digits(true);
+            }
+
+            if (next('.')) {
+                digits(true);
+            }
+
+            if (next('e') || next('E')) {
+                if (!next('+')) {
+                    next('-');
+                }
+                digits(true);
+            }
+
+            try {
+                return new BigDecimal(input.substring(start, index));
+            }
+            catch (NumberFormatException e) {
+                error("Invalid number");
+                return BigDecimal.ZERO;
+            }
+        }
+
+        private void digits(boolean atLeastOne) {
+            int start = index;
+
+            while (index < input.length() && input.charAt(index) >= '0' && input.charAt(index) <= '9') {
+                index++;
+            }
+
+            if (atLeastOne && index == start) {
+                error("Expected digit");
+            }
+        }
+
+        private void literal(String expected) {
+            if (!input.startsWith(expected, index)) {
+                error("Invalid literal");
+            }
+            index += expected.length();
+        }
+
+        private void whitespace() {
+            while (index < input.length()) {
+                char ch = input.charAt(index);
+
+                if (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t') {
+                    index++;
+                }
+                else {
+                    break;
+                }
+            }
+        }
+
+        private boolean next(char expected) {
+            if (index < input.length() && input.charAt(index) == expected) {
+                index++;
+                return true;
+            }
+            return false;
+        }
+
+        private void take(char expected) {
+            whitespace();
+
+            if (!next(expected)) {
+                error("Expected '" + expected + "'");
+            }
+        }
+
+        private void error(String message) {
+            throw new IllegalArgumentException(message + " at position " + index);
+        }
+    }
+}

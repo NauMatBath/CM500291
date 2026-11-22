@@ -23,21 +23,32 @@ public class Account {
 		return accountName;
 	}
 
-	public Account(String accountName, double balance) { // In the future we should update this so new accounts start with balance 0.
-		// Check the account name is not empty and the starting balance is zero or more.
-		this(accountName, balance, AccountType.CURRENT);
-	}
+	
+    // Creates an account with CURRENT as the default type.
+    public Account(String accountName, double balance) {
+        this(accountName, balance, AccountType.CURRENT);
+    }
 
-	public Account(String accountName, double balance, AccountType accountType) {
-		if (accountType == null) {
-			throw new IllegalArgumentException("Account type cannot be null");
-		}
+    // Creates an account with a specified account type.
+    public Account(String accountName, double balance, AccountType accountType) {
+        this(UUID.randomUUID().toString(), accountName, BigDecimal.valueOf(balance), accountType);
+    }
 
-		this.accountId = UUID.randomUUID().toString();
-		this.accountName = accountName;
-		this.balance = BigDecimal.valueOf(balance).setScale(2, RoundingMode.UNNECESSARY);
-		this.accountType = accountType;
-	}
+    // Restores an existing account using its saved ID, name, balance and type.
+    Account(String accountId, String accountName, BigDecimal balance, AccountType accountType) {
+        if (accountId == null || accountId.isBlank()
+        || accountName == null || accountName.isBlank()
+        || balance == null || balance.signum() < 0
+        || accountType == null) {
+            throw new IllegalArgumentException("Invalid data");
+        }
+
+        this.accountId = accountId;
+        this.accountName = accountName;
+        this.balance = balance.setScale(2, RoundingMode.UNNECESSARY);
+        this.accountType = accountType;
+    }
+
 
 	public String getAccountId() {
 		return accountId;

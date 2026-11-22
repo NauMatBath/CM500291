@@ -18,17 +18,31 @@ public class Customer {
 	private ArrayList<Account> accounts;
 	private String username;
 	private String password;
-	private final String customerID = UUID.randomUUID().toString();
+	private final String customerID;
 	private static final int MAX_LOGIN_ATTEMPTS = 3;
 	private int failedLoginAttempts;
 	
 	public Customer(String username, String password) 
 	{
-		// Add constructor inputs for customerId, username and passwordHash when registering.
-		// A new customer starts with no bank accounts; they can create one after login.
-		this.accounts = new ArrayList<>();
-		this.username = username;
-		this.password = hash(password);
+		this(UUID.randomUUID().toString(), username, hash(password));
+	}
+
+	// Used when restoring an existing customer from JSON.
+	Customer(String customerId, String username, String passwordHash) {
+    	if (customerId == null || customerId.isBlank()
+        || username == null || username.isBlank()
+        || passwordHash == null || passwordHash.isBlank()) {
+        	throw new IllegalArgumentException("Invalid customer data");
+    	}
+
+    	this.customerID = customerId;
+    	this.username = username;
+    	this.password = passwordHash;
+    	this.accounts = new ArrayList<>();
+	}
+
+	String getPasswordHash() {
+    	return password;
 	}
 
 	private static String hash(String password) 
