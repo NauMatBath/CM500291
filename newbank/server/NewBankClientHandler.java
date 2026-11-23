@@ -65,15 +65,19 @@ public class NewBankClientHandler extends Thread{
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - MOVE between my accounts\n6 - Log out\n7 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - MOVE between my accounts\n6 - Create new account\n7 - Log out\n8 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
 				if (request.trim().equals("6")) {
 					out.println("You have been logged out\n");
 					return;
-				}		
-				if (request == null || request.trim().equals("7")) {
+				}
+				if (request.trim().equals("7")) {
+					out.println("You have been logged out\n");
+					return;
+				}
+				if (request == null || request.trim().equals("8")) {
 					out.println("You have exited the application\n");	
 					menuShown = false;
 					return; // Connection closing is handled later
@@ -91,14 +95,16 @@ public class NewBankClientHandler extends Thread{
 		}
 	}
 
-	private Customer registerCustomer() throws IOException{
+	private void registerCustomer() throws IOException {
 		String username = registerUsername();
 		String password = registerPassword();
-		out.println("Congratulations, you have successfully registered!\n"); 
-		// NEEDS IMPLEMENTING. After registration, it returns to the Welcome Menu with 3 options. 
-		// Ideally, would go to a "create account" menu / look at accounts etc.
-		return new Customer(username, password);		
-	} 
+		if (bank.registerCustomer(username, password)) {
+			out.println("Congratulations, you have successfully registered!\n");
+		} 
+		else {
+			out.println("Registration failed: username taken or data could not be saved.\n");
+		}
+	}
 
 	private String registerUsername() throws IOException{
         while (true){ // loops infinitely until something exits 
@@ -107,13 +113,15 @@ public class NewBankClientHandler extends Thread{
 			if(inputUsername == null){
 				throw new IOException("Disconnected");
 			}
-            if (inputUsername.length() < 4){
-                out.println("Error: Username is too short, please try again");
-            }
-			// NEEDS IMPLEMENTING. Check to see if name already exists
-			else{
-				return inputUsername; 
-            }
+            if (inputUsername.length() < 4) {
+				out.println("Error: Username is too short, please try again");
+			} 
+			else if (bank.usernameExists(inputUsername)) {
+				out.println("Error: Username is already taken");
+			} 
+			else {
+				return inputUsername;
+			}
 		}
 	}
 

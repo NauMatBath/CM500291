@@ -8,17 +8,67 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 //contains the banking data and business logic.
 public class NewBank {
 	
+	private static final Path DATA_FILE =Path.of("NewBank_data.json");
 	private static final NewBank bank = new NewBank();
-	// Use the fixed customer ID as the map key; keep username in Customer.
-	private HashMap<String,Customer> customers;
+	private boolean storageHealthy = true;
+	private HashMap<String, Customer> customers;
 	
 	private NewBank() {
 		customers = new HashMap<>();
-		addTestData();
+		try {
+			if (Files.exists(DATA_FILE)) {
+				// Load existing customer information.
+				loadData();
+				System.out.println("Bank data loaded successfully.");
+			} else {
+				// No saved file exists, so initialise test data.
+				addTestData();
+				// Save the initial customers.
+				saveData();
+				System.out.println("New bank data created.");
+			}
+		} 
+		catch (IOException e) {
+			throw new UncheckedIOException("Unable to initialise NewBank data", e);
+		}
+	}
+
+	private synchronized void saveData() throws IOException {
+    	BankStorage.save(DATA_FILE, customers);
+	}
+
+	private synchronized void loadData() throws IOException {
+    	customers = new HashMap<>(BankStorage.load(DATA_FILE));
+	}
+
+	private synchronized boolean saveAfterChange() {
+		if (!storageHealthy) {
+			return false;
+		}
+		try {
+			saveData();
+			return true;
+		} 
+		catch (IOException e) {
+			System.err.println("Bank save failed: " + e.getMessage());
+			try {
+				// Restore the previously saved information.
+				loadData();
+			} 
+			catch (IOException recoveryError) {
+				// Disable further banking transactions.
+				storageHealthy = false;
+				System.err.println("Recovery failed; transactions disabled: " + recoveryError.getMessage());
+			}
+			return false;
+		}
 	}
 
 	private Customer findCustomerByUsername(String username) 
@@ -57,6 +107,16 @@ public class NewBank {
 
 	// Check both username and password when logging in.
 
+	public synchronized boolean registerCustomer(String username, String password) {
+		if (!storageHealthy || username == null || username.isBlank() || password == null || password.isBlank() || findCustomerByUsername(username) != null) {
+			return false;
+		}
+
+		Customer customer = new Customer(username, password);
+		customers.put(customer.getCustomerId(), customer);
+		return saveAfterChange();
+	}
+	
 	public synchronized boolean usernameExists(String userName) {
 		return findCustomerByUsername(userName) != null;
 	}
@@ -90,7 +150,7 @@ public class NewBank {
 	// Check for missing details and invalid amounts.
 	String processRequest(CustomerID customer, String request, BufferedReader in, PrintWriter out) throws IOException {
 		synchronized (this) {
-			if (request == null || !customers.containsKey(customer.getKey())) {
+			if (!storageHealthy || request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
 		}
@@ -128,6 +188,12 @@ public class NewBank {
 			case "5":
 			case "MOVE":
 				return moveMoney(customer, in, out);
+			case "6":
+			case "NEWACCOUNT":
+				return createAccount(customer, in, out);
+			// Add moveMoney(customer, amount, from, to) for MOVE.
+			// Only move or pay positive amounts when enough money is available.
+			// Return a helpful message when a command is not recognised.
 
 			//Add createAccount for NEWACCOUNT
 
@@ -144,6 +210,72 @@ public class NewBank {
 	private synchronized List<Account> getAccounts(CustomerID customerId) {
 		Customer customer = customers.get(customerId.getKey());
 		return customer == null ? Collections.emptyList() : customer.getAccounts();
+	}
+
+	// Prompts user for account type and name, then creates an account with a balance of 0.00.
+	private String createAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+
+		while (true) {
+			out.println("What type of account would you like to open?");
+			out.println("1 - Savings Account\n2 - Current Account\n0 - Cancel");
+
+			String choice = in.readLine();
+
+			if (choice == null) {
+				return null;
+			}
+
+			Account.AccountType accountType;
+			switch (choice.trim()) {
+				case "0":
+					return "Account creation cancelled.";
+				case "1":
+					accountType = Account.AccountType.SAVINGS;
+					break;
+				case "2":
+					accountType = Account.AccountType.CURRENT;
+					break;
+				default:
+					out.println("Invalid account type. Please select 1 for Savings, 2 for Current, or 0 to cancel.");
+					continue;
+			}
+
+			out.println("Enter an account name, or 0 to cancel:");
+			String accountName = in.readLine();
+
+			if (accountName == null) {
+				return null;
+			}
+
+			accountName = accountName.trim();
+
+			if (accountName.isEmpty()) {
+				out.println("Account name cannot be empty.");
+				continue;
+			}
+
+			if (accountName.equals("0")) {
+				return "Account creation cancelled.";
+			}
+
+			if (accountName.length() > 30) {
+				out.println("Account name cannot exceed 30 characters.");
+				continue;
+			}
+
+			// Checks to prevent duplicate account names for the same customer.
+			synchronized (this) {
+				Customer accountHolder = customers.get(customer.getKey());
+
+				if (accountHolder.findAccount(accountName) != null) {
+					out.println("You already have an account with that name. Choose a different name.");
+					continue;
+				}
+
+				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
+			}
+			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+		}
 	}
 
 	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
@@ -164,6 +296,9 @@ public class NewBank {
 			}
 			if (!account.deposit(amount)) {
 				return "Deposit could not be completed.";
+			}
+			if (!saveAfterChange()) {
+				return "Deposit declined: unable to save bank data.";
 			}
 			return "Deposit successful. New balance for " + account;
 		}
@@ -198,6 +333,9 @@ public class NewBank {
 			}
 			if (!account.withdraw(amount)) {
 				return insufficientFunds;
+			}
+			if (!saveAfterChange()) {
+				return "Withdrawal declined: unable to save bank data.";
 			}
 			return "Withdrawal successful. New balance for " + account;
 		}
@@ -386,6 +524,11 @@ public class NewBank {
 			else{
 				payFromAccount.makePayment(amount);
 				payIntoAccount.receivePayment(amount);
+
+				if (!saveAfterChange()) {
+					return "Payment declined: unable to save bank data.";
+				}
+
 				return ("Payment successful. New balance for " + payFromAccount.getAccountName() + " is " + payFromAccount.getBalance());
 			}
 		}
