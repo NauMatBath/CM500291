@@ -645,7 +645,9 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 	private String payCustomer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException{
-		out.println("Please enter the username of the user who you would like to pay"); 
+		out.println();
+		out.println("Pay another customer");
+		out.println("Enter the recipient's username:");
 		String receiverUserName = in.readLine();
 		if(receiverUserName == null){
 			return null;
@@ -654,27 +656,39 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			receiverUserName = receiverUserName.trim();
 		}
 		Customer receiver = findCustomerByUsername(receiverUserName);
+		if (receiver == null) {
+			return "Customer not found. Please check the username and try again.";
+		}
 
 		CustomerID receiverID = new CustomerID(receiver.getCustomerId());
-		out.println("Please confirm the users account that you would like to pay into"); 
+		out.println();
+		out.println("Choose which of " + receiver.getUsername() + "'s accounts to pay into:");
 		Account payIntoAccount = selectAccountToReceiveMoney(receiverID, in, out);
 		if (payIntoAccount == null){
 			return null;
 		}
 		
-		out.println("Please select the account you wish to pay from"); 
+		out.println();
+		out.println("Choose which of your accounts to pay from:");
 		Account payFromAccount = selectAccount(customer, in, out);
 		if (payFromAccount == null){
 			return null;
 		}
 
-		out.println("Please confirm the transaction value"); 
+		out.println();
+		out.println("How much would you like to pay?");
 		BigDecimal amount = readAmount(in, out);
 		if(amount == null){
 			return null;
 		}
 
-		if(!confirm("Confirm payment of " + amount.toPlainString() + " to " + receiverUserName + " from " + payFromAccount.getAccountName(), in, out)){
+		out.println();
+		out.println("Payment details");
+		out.println("From your account: " + payFromAccount.getAccountName());
+		out.println("To customer: " + receiver.getUsername());
+		out.println("To account: " + payIntoAccount.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if(!confirm("Send this payment", in, out)){
 			return null;
 		}
 
@@ -683,10 +697,10 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 				return "That account is no longer available";
 			}
 			if((customer.getKey()).equals(receiverID.getKey())){
-				return "Payment must be made to another customer account, not your own";
+				return "Please choose another customer to pay.";
 			}
 			if(!payFromAccount.canPay(amount)){
-				return "Payment declined. Insufficient funds";
+				return "Payment declined. Your " + payFromAccount.getAccountName() + " account has insufficient funds.";
 			}
 			else{
 				payFromAccount.makePayment(amount);
@@ -705,7 +719,10 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 					return "Payment declined: unable to save bank data.";
 				}
 
-				return ("Payment successful. New balance for " + payFromAccount.getAccountName() + " is " + payFromAccount.getBalance());
+				return "Payment sent. You paid " + amount.toPlainString() + " to "
+						+ receiver.getUsername() + "'s " + payIntoAccount.getAccountName() + " account.\n"
+						+ "New balance for " + payFromAccount.getAccountName() + ": "
+						+ payFromAccount.getBalance().toPlainString();
 			}
 		}
 	}
@@ -715,16 +732,16 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 		List<Account> accounts = getAccounts(customer);
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("No accounts exist.");
+			out.println("This customer has no accounts available to receive a payment.");
 			return null;
 		}
 
-		out.println("Accounts");
+		out.println("Recipient's accounts");
 		for (int i = 0; i < accounts.size(); i++) {
 			out.println((i + 1) + " - " + accounts.get(i).getAccountName());
 		}
 		out.println();
-		out.println("Enter an account number, or 0 to cancel:");
+		out.println("Enter the number beside the receiving account, or 0 to cancel:");
 
 		String input;
 		while ((input = in.readLine()) != null) {
@@ -741,7 +758,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			} catch (NumberFormatException e) {
 			}
 			out.println();
-			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+			out.println("Invalid choice. Enter the number beside the receiving account, or 0 to cancel:");
 		}
 		return null;
 	}
