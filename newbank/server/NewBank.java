@@ -280,14 +280,26 @@ public class NewBank {
 	}
 
 	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Deposit money");
+		out.println("Choose which of your accounts to deposit into:");
 		Account account = selectAccount(customer, in, out);
 		if (account == null) {
 			return null;
 		}
 
+		out.println();
+		out.println("How much would you like to deposit?");
 		BigDecimal amount = readAmount(in, out);
-		if (amount == null || !confirm("Confirm deposit of " + amount.toPlainString()
-				+ " into " + account.getAccountName(), in, out)) {
+		if (amount == null) {
+			return null;
+		}
+
+		out.println();
+		out.println("Deposit details");
+		out.println("To your account: " + account.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Make this deposit", in, out)) {
 			return null;
 		}
 
@@ -303,30 +315,42 @@ public class NewBank {
 			if (!saveAfterChange()) {
 				return "Deposit declined: unable to save bank data.";
 			}
-			return "Deposit successful. New balance for " + account;
+			return "Deposit complete. Added " + amount.toPlainString() + " to your "
+					+ account.getAccountName() + " account.\n"
+					+ "New balance for " + account.getAccountName() + ": "
+					+ account.getBalance().toPlainString();
 		}
 	}
 
 	private String withdrawAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Withdraw money");
+		out.println("Choose which of your accounts to withdraw from:");
 		Account account = selectAccount(customer, in, out);
 		if (account == null) {
 			return null;
 		}
 
+		out.println();
+		out.println("How much would you like to withdraw?");
 		BigDecimal amount = readAmount(in, out);
 		if (amount == null) {
 			return null;
 		}
 
-		String insufficientFunds = "Withdrawal declined. Insufficient funds.";
+		String insufficientFunds = "Withdrawal declined. Your " + account.getAccountName()
+				+ " account has insufficient funds.";
 		synchronized (this) {
 			if (!account.canWithdraw(amount)) {
 				return insufficientFunds;
 			}
 		}
 
-		if (!confirm("Confirm withdrawal of " + amount.toPlainString()
-				+ " from " + account.getAccountName(), in, out)) {
+		out.println();
+		out.println("Withdrawal details");
+		out.println("From your account: " + account.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Withdraw this amount", in, out)) {
 			return null;
 		}
 
@@ -342,7 +366,10 @@ public class NewBank {
 			if (!saveAfterChange()) {
 				return "Withdrawal declined: unable to save bank data.";
 			}
-			return "Withdrawal successful. New balance for " + account;
+			return "Withdrawal complete. Withdrew " + amount.toPlainString() + " from your "
+					+ account.getAccountName() + " account.\n"
+					+ "New balance for " + account.getAccountName() + ": "
+					+ account.getBalance().toPlainString();
 		}
 	}
 
@@ -370,16 +397,16 @@ public class NewBank {
 		List<Account> accounts = getAccounts(customer);
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("No accounts exist.");
+			out.println("You have no accounts yet.");
 			return null;
 		}
 
-		out.println("Accounts");
+		out.println("Your accounts");
 		for (int i = 0; i < accounts.size(); i++) {
 			out.println((i + 1) + " - " + accounts.get(i));
 		}
 		out.println();
-		out.println("Enter an account number, or 0 to cancel:");
+		out.println("Enter the number beside the account, or 0 to cancel:");
 
 		String input;
 		while ((input = in.readLine()) != null) {
@@ -396,7 +423,7 @@ public class NewBank {
 			} catch (NumberFormatException e) {
 			}
 			out.println();
-			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+			out.println("Invalid choice. Enter a listed number, or 0 to cancel:");
 		}
 		return null;
 	}
@@ -522,7 +549,7 @@ public class NewBank {
 
 	private BigDecimal readAmount(BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
-		out.println("Enter a positive amount:");
+		out.println("Enter a positive amount, such as 100 or 100.50:");
 		String input;
 		while ((input = in.readLine()) != null) {
 			input = input.trim();
