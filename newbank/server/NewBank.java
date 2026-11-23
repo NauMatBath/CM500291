@@ -412,6 +412,10 @@ public class NewBank {
         		return "Transfer declined. Destination account could not be credited.";
     	}
 
+		if (!saveAfterChange()) {
+    		return "Transfer declined: unable to save bank data.";
+		}
+
 		return "Transfer successful. Moved " + amount.toPlainString()
             + " from " + from.getAccountName()
             + " to " + to.getAccountName()
