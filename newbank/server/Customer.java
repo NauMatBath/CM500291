@@ -16,6 +16,7 @@ public class Customer {
 	// Add profile fields: String fullName, String email, String phoneNumber.
 	// passwordHash stores a protected version of the password.
 	private ArrayList<Account> accounts;
+	private final List<Transaction> transactions = new ArrayList<>();
 	private String username;
 	private String password;
 	private final String customerID;
@@ -101,6 +102,14 @@ public class Customer {
 
 	List<Account> getAccounts() {
 		return new ArrayList<>(accounts);
+	}
+
+	void addTransaction(Transaction transaction) {
+		transactions.add(transaction);
+	}
+
+	List<Transaction> getTransactions() {
+		return new ArrayList<>(transactions);
 	}
 
 	public Account findAccount(String accountName) {
