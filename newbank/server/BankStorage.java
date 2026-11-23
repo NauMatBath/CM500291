@@ -8,6 +8,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -89,6 +90,16 @@ final class BankStorage {
                     customer.addAccount(account);
                 }
 
+                // Older files have no history, so their customers start with an empty list.
+                if (item.containsKey("transactions")) {
+                    for (Object transactionValue : array(item.get("transactions"), "transactions")) {
+                        Map<String, Object> transactionJson = object(transactionValue, "transaction");
+                        String command = string(transactionJson.get("command"), "command");
+                        LocalDate date = LocalDate.parse(string(transactionJson.get("date"), "date"));
+                        customer.addTransaction(new Transaction(command, date));
+                    }
+                }
+
                 if (loaded.putIfAbsent(customer.getCustomerId(), customer) != null) {
                     throw new IllegalArgumentException("Duplicate customer ID: " + id);
                 }
@@ -135,6 +146,19 @@ final class BankStorage {
                 quoted(out, a.getAccountType().name());
                 out.append(", \"balance\": ");
                 quoted(out, a.getBalance().toPlainString());
+                out.append("}");
+            }
+            out.append("\n      ],\n      \"transactions\": [");
+            boolean firstTransaction = true;
+            for (Transaction transaction : c.getTransactions()) {
+                if (!firstTransaction) {
+                    out.append(",");
+                }
+                firstTransaction = false;
+                out.append("\n        {\"command\": ");
+                quoted(out, transaction.getCommand());
+                out.append(", \"date\": ");
+                quoted(out, transaction.getDate().toString());
                 out.append("}");
             }
             out.append("\n      ]\n    }");

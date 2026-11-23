@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.StringJoiner;
 
 //contains the banking data and business logic.
 public class NewBank {
@@ -143,7 +145,10 @@ public class NewBank {
 	// Check for missing details and invalid amounts.
 	String processRequest(CustomerID customer, String request, BufferedReader in, PrintWriter out) throws IOException {
 		synchronized (this) {
-			if (!storageHealthy || request == null || customer == null || !customers.containsKey(customer.getKey())) {
+			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
+				return "FAIL";
+			}
+			if (!storageHealthy && !request.equals("7") && !request.equals("8")) {
 				return "FAIL";
 			}
 		}
@@ -185,12 +190,18 @@ public class NewBank {
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "7":
+			case "HISTORY":
+				return showHistory(customer);
+			case "8":
 			case "RENAMEACCOUNT":
 				return renameAccount(customer, in, out);
-			case "8":
+			case "9":
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
-
+			case "10":
+				return "LOGOUT";
+			case "11":
+				return "EXIT";
 
 			default:
 				return "FAIL";
@@ -200,6 +211,20 @@ public class NewBank {
 	private synchronized String showMyAccounts(CustomerID customer) {
 		String accounts = customers.get(customer.getKey()).accountsToString();
 		return accounts.isEmpty() ? "You have no accounts." : accounts;
+	}
+
+	private synchronized String showHistory(CustomerID customer) {
+		List<Transaction> transactions = customers.get(customer.getKey()).getTransactions();
+		if (transactions.isEmpty()) {
+			return "No transaction history found.";
+		}
+
+		StringJoiner history = new StringJoiner("\n");
+		int first = Math.max(0, transactions.size() - 50);
+		for (int i = transactions.size() - 1; i >= first; i--) {
+			history.add(transactions.get(i).toString());
+		}
+		return history.toString();
 	}
 
 	private synchronized List<Account> getAccounts(CustomerID customerId) {
@@ -421,6 +446,8 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			if (!account.deposit(amount)) {
 				return "Deposit could not be completed.";
 			}
+			customers.get(customer.getKey()).addTransaction(new Transaction(
+					"DEPOSIT " + account.getAccountName() + " " + amount.toPlainString(), LocalDate.now()));
 			if (!saveAfterChange()) {
 				return "Deposit declined: unable to save bank data.";
 			}
@@ -458,6 +485,8 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			if (!account.withdraw(amount)) {
 				return insufficientFunds;
 			}
+			customers.get(customer.getKey()).addTransaction(new Transaction(
+					"WITHDRAW " + account.getAccountName() + " " + amount.toPlainString(), LocalDate.now()));
 			if (!saveAfterChange()) {
 				return "Withdrawal declined: unable to save bank data.";
 			}
@@ -662,6 +691,15 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			else{
 				payFromAccount.makePayment(amount);
 				payIntoAccount.receivePayment(amount);
+
+				LocalDate date = LocalDate.now();
+				Customer sender = customers.get(customer.getKey());
+				sender.addTransaction(new Transaction("PAY " + receiver.getUsername()
+						+ " " + payIntoAccount.getAccountName() + " from "
+						+ payFromAccount.getAccountName() + " " + amount.toPlainString(), date));
+				receiver.addTransaction(new Transaction("RECEIVE " + sender.getUsername()
+						+ " " + payFromAccount.getAccountName() + " into "
+						+ payIntoAccount.getAccountName() + " " + amount.toPlainString(), date));
 
 				if (!saveAfterChange()) {
 					return "Payment declined: unable to save bank data.";
