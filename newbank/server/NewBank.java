@@ -428,6 +428,10 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to deposit into. Please create an account first.";
+		}
+
 		out.println();
 		out.println("Deposit money");
 		out.println("Choose which of your accounts to deposit into:");
@@ -471,6 +475,10 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 	private String withdrawAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to withdraw from. Please create an account first.";
+		}
+
 		out.println();
 		out.println("Withdraw money");
 		out.println("Choose which of your accounts to withdraw from:");
@@ -642,7 +650,6 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	private Account selectAccount(List<Account> accounts, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("You have no accounts yet.");
 			return null;
 		}
 
@@ -674,6 +681,10 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 	private String payCustomer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException{
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to pay from. Please create an account first.";
+		}
+
 		out.println();
 		out.println("Pay another customer");
 		out.println("Enter the recipient's username:");
