@@ -722,6 +722,14 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			return null;
 		}
 
+		String insufficientFunds = "Payment declined. Your " + payFromAccount.getAccountName()
+				+ " account has insufficient funds.";
+		synchronized (this) {
+			if (!payFromAccount.canPay(amount)) {
+				return insufficientFunds;
+			}
+		}
+
 		out.println();
 		out.println("Payment details");
 		out.println("From your account: " + payFromAccount.getAccountName());
@@ -740,7 +748,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 				return "Please choose another customer to pay.";
 			}
 			if(!payFromAccount.canPay(amount)){
-				return "Payment declined. Your " + payFromAccount.getAccountName() + " account has insufficient funds.";
+				return insufficientFunds;
 			}
 			else{
 				payFromAccount.makePayment(amount);
