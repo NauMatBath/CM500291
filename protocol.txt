@@ -7,7 +7,7 @@ Returns a list of all the customers accounts along with their current balance
 e.g. Main: 1000.0 
 
 NEWACCOUNT
-Select 5 from banking menu.
+Select 6 from banking menu.
 Prompts for account type : 1 = Savings, 2 = Current, 0 = Cancel.
 Prompts user to input an account name, or 0 to cancel.
 
@@ -18,6 +18,14 @@ Multiple accounts of the same type are permitted.
 Creates an account with an initial balance of 0.00 and notifies the user of success.
 Invalid or duplicate names show an error and return user to the account type selection.
 Cancelling returns user to the banking menu.
+
+HISTORY
+Select 7 from the banking menu or enter HISTORY.
+Shows the 50 most recent successful transactions, newest first, with dates.
+MOVE transactions are included and history is saved in JSON.
+Shows a message if no history exists.
+
+Log out is option 8. Exit is option 9.
 
 MOVE <Amount> <From> <To>
 e.g. MOVE 100 Main Savings 

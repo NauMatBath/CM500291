@@ -155,7 +155,7 @@ public class NewBank {
 			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
-			if (!storageHealthy && !request.equals("7") && !request.equals("8")) {
+			if (!storageHealthy && !request.trim().equals("8") && !request.trim().equals("9")) {
 				return "FAIL";
 			}
 		}
@@ -196,12 +196,12 @@ public class NewBank {
 			case "6":
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
-			case "6":
+			case "7":
 			case "HISTORY":
 				return showHistory(customer);
-			case "7":
-				return "LOGOUT";
 			case "8":
+				return "LOGOUT";
+			case "9":
 				return "EXIT";
 			// Add moveMoney(customer, amount, from, to) for MOVE.
 			// Only move or pay positive amounts when enough money is available.
@@ -426,7 +426,7 @@ public class NewBank {
 			return "Transaction declined.";
 		}
 
-		if (!confirm("Confirm transfer if " + amount.toPlainString()
+		if (!confirm("Confirm transfer of " + amount.toPlainString()
 			+ " from " + from.getAccountName()
 			+ " to " + to.getAccountName(), in, out)) {
 				return null;
@@ -469,6 +469,8 @@ public class NewBank {
         		return "Transfer declined. Destination account could not be credited.";
     	}
 
+		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
+				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
     		return "Transfer declined: unable to save bank data.";
 		}
