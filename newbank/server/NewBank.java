@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -159,7 +160,24 @@ public class NewBank {
 			}
 		}
 
-		switch (request) {
+		String command = request.trim();
+		String[] parts = command.split("\\s+");
+
+		//Allow direct commands such as MOVE 100 MAIN SAVINGS - Amount, From which account to where
+		if (parts[0].equalsIgnoreCase("MOVE") && parts.length > 1) {
+			if (parts.length != 4 || !isValidAmount(parts[1])) {
+				return "Usage: Move <Amount> <From> <To> " + "(positve whole amount or exactly two decimal places).";
+			}
+
+			return moveMoney(
+				customer,
+				new BigDecimal(parts[1]).setScale(2),
+				parts[2],
+				parts[3]
+			);
+		}
+
+		switch (command.toUpperCase(Locale.ROOT)) {
 			case "1":
 			case "SHOWMYACCOUNTS":
 				return showMyAccounts(customer);
@@ -170,8 +188,12 @@ public class NewBank {
 			case "WITHDRAW":
 				return withdrawAmount(customer, in, out);
 			case "4":
+			case "PAY":
 				return payCustomer(customer, in, out);
 			case "5":
+			case "MOVE":
+				return moveMoney(customer, in, out);
+			case "6":
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "6":
@@ -185,7 +207,10 @@ public class NewBank {
 			// Only move or pay positive amounts when enough money is available.
 			// Return a helpful message when a command is not recognised.
 
-			default : return "FAIL";
+			//Add createAccount for NEWACCOUNT
+
+			default:
+				return "FAIL";
 		}
 	}
 	
@@ -371,6 +396,91 @@ public class NewBank {
 					+ "New balance for " + account.getAccountName() + ": "
 					+ account.getBalance().toPlainString();
 		}
+	}
+
+	private String moveMoney(CustomerID	customer, BufferedReader in, PrintWriter out) throws IOException {
+		if (getAccounts(customer).size() < 2) {
+			return "Transfer declined. You need at least two accounts.";
+		}
+
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null) {
+			return null;
+		}
+
+		//Select source
+		out.println("Select the account to transfer FROM");
+		Account from = selectAccount(customer, in, out);
+		if (from == null) {
+			return null;
+		}
+
+		//Select destination
+		out.println("Select the account to transfer TO");
+		Account to = selectAccount(customer, in, out);
+		if (to == null) {
+			return null;
+		}
+
+		if (from == to) {
+			return "Transaction declined.";
+		}
+
+		if (!confirm("Confirm transfer if " + amount.toPlainString()
+			+ " from " + from.getAccountName()
+			+ " to " + to.getAccountName(), in, out)) {
+				return null;
+			}
+		return moveMoney(customer, amount, from.getAccountName(), to.getAccountName());
+	}
+
+	private synchronized String moveMoney(CustomerID customer, BigDecimal amount, String fromName, String toName) {
+		Customer owner = customers.get(customer.getKey());
+
+		if (owner == null) {
+			return "Transfer declined. Customer not found";
+		}
+
+		if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
+			return "Transfer declined. Invalid amount";
+		}
+
+		Account from = owner.findAccount(fromName);
+		Account to = owner.findAccount(toName);
+		
+		if (from == null || to == null) {
+			return "Transfer declined. One or both accounts were not found.";
+		}
+
+		if (from == to) {
+        	return "Transfer declined. Choose two different accounts.";
+    	}
+
+		if (!from.canWithdraw(amount)) {
+        	return "Transfer declined. Insufficient funds.";
+    	}
+
+		if (!from.withdraw(amount)) {
+        	return "Transfer declined. Source account could not be debited.";
+    	}
+
+		if (!to.deposit(amount)) {
+        		from.deposit(amount);
+        		return "Transfer declined. Destination account could not be credited.";
+    	}
+
+		if (!saveAfterChange()) {
+    		return "Transfer declined: unable to save bank data.";
+		}
+
+		return "Transfer successful. Moved " + amount.toPlainString()
+            + " from " + from.getAccountName()
+            + " to " + to.getAccountName()
+            + ". New balances: "
+            + from.getAccountName() + " "
+            + from.getBalance().toPlainString()
+            + ", " + to.getAccountName() + " "
+            + to.getBalance().toPlainString() + ".";
 	}
 
 	private boolean confirm(String prompt, BufferedReader in, PrintWriter out) throws IOException {
