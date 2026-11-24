@@ -67,7 +67,7 @@ public class NewBankClientHandler extends Thread{
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
-				if (request.trim().equals("8")) {
+				if (request != null && request.trim().equals("8")) {
 					out.println("You have been logged out\n");
 					return;
 				}
@@ -76,7 +76,6 @@ public class NewBankClientHandler extends Thread{
 					menuShown = false;
 					return; // Connection closing is handled later
 				}
-				
 
 				System.out.println("Request from " + customer.getKey());
 				String response = bank.processRequest(customer, request.trim(), in, out);
