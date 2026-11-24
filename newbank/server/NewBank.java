@@ -159,7 +159,8 @@ public class NewBank {
 		//Allow direct commands such as MOVE 100 MAIN SAVINGS - Amount, From which account to where
 		if (parts[0].equalsIgnoreCase("MOVE") && parts.length > 1) {
 			if (parts.length != 4 || !isValidAmount(parts[1])) {
-				return "Usage: Move <Amount> <From> <To> " + "(positve whole amount or exactly two decimal places).";
+				return "Usage: MOVE <amount> <from account> <to account> "
+						+ "(a positive whole amount or exactly two decimal places).";
 			}
 
 			return moveMoney(
@@ -531,37 +532,57 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 
 	private String moveMoney(CustomerID	customer, BufferedReader in, PrintWriter out) throws IOException {
 		if (getAccounts(customer).size() < 2) {
-			return "Transfer declined. You need at least two accounts.";
+			return "You need at least two accounts to move money between them.";
 		}
 
-		BigDecimal amount = readAmount(in, out);
-		if (amount == null) {
-			return null;
-		}
+		out.println();
+		out.println("Move money between your accounts");
 
-		//Select source
-		out.println("Select the account to transfer FROM");
+		out.println();
+		out.println("Choose the account the money will come from:");
 		Account from = selectAccount(customer, in, out);
 		if (from == null) {
 			return null;
 		}
+		synchronized (this) {
+			if (from.getBalance().signum() == 0) {
+				return "Move declined. Your " + from.getAccountName() + " account is empty.";
+			}
+		}
 
-		//Select destination
-		out.println("Select the account to transfer TO");
-		Account to = selectAccount(customer, in, out);
+		out.println();
+		out.println("How much would you like to move from your " + from.getAccountName() + " account?");
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null) {
+			return null;
+		}
+		synchronized (this) {
+			if (!from.canWithdraw(amount)) {
+				return "Move declined. Your " + from.getAccountName() + " account has insufficient funds.";
+			}
+		}
+
+		out.println();
+		out.println("Choose the account that will receive the money from " + from.getAccountName() + ":");
+		List<Account> destinations = getAccounts(customer);
+		destinations.remove(from);
+		Account to = selectAccount(destinations, in, out);
 		if (to == null) {
 			return null;
 		}
 
 		if (from == to) {
-			return "Transaction declined.";
+			return "Move declined. Please choose two different accounts.";
 		}
 
-		if (!confirm("Confirm transfer of " + amount.toPlainString()
-			+ " from " + from.getAccountName()
-			+ " to " + to.getAccountName(), in, out)) {
-				return null;
-			}
+		out.println();
+		out.println("Move details");
+		out.println("From your account: " + from.getAccountName());
+		out.println("To your account: " + to.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Move this money", in, out)) {
+			return null;
+		}
 		return moveMoney(customer, amount, from.getAccountName(), to.getAccountName());
 	}
 
@@ -569,7 +590,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 		Customer owner = customers.get(customer.getKey());
 
 		if (owner == null) {
-			return "Transfer declined. Customer not found";
+			return "Move declined. Customer not found.";
 		}
 
 		Account from = owner.findAccount(fromName);
@@ -582,17 +603,14 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
 				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
-    		return "Transfer declined: unable to save bank data.";
+			return "Move declined. Unable to save bank data.";
 		}
 
-		return "Transfer successful. Moved " + amount.toPlainString()
-            + " from " + from.getAccountName()
-            + " to " + to.getAccountName()
-            + ". New balances: "
-            + from.getAccountName() + " "
-            + from.getBalance().toPlainString()
-            + ", " + to.getAccountName() + " "
-            + to.getBalance().toPlainString() + ".";
+		return "Move complete. Moved " + amount.toPlainString()
+				+ " from your " + from.getAccountName() + " account to your "
+				+ to.getAccountName() + " account.\n"
+				+ "New balance for " + from.getAccountName() + ": " + from.getBalance().toPlainString()
+				+ "\nNew balance for " + to.getAccountName() + ": " + to.getBalance().toPlainString();
 	}
 
 	private String transferBetweenAccounts(Customer owner, BigDecimal amount, Account from, Account to) {
