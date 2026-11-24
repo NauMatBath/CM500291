@@ -19,6 +19,14 @@ Creates an account with an initial balance of 0.00 and notifies the user of succ
 Invalid or duplicate names show an error and return user to the account type selection.
 Cancelling returns user to the banking menu.
 
+HISTORY
+Select 7 from the banking menu or enter HISTORY.
+Shows the 50 most recent successful transactions, newest first, with dates.
+MOVE transactions are included and history is saved in JSON.
+Shows a message if no history exists.
+
+Log out is option 8. Exit is option 9.
+
 MOVE <Amount> <From> <To>
 e.g. MOVE 100 Main Savings 
 Returns SUCCESS or FAIL

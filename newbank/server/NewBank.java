@@ -148,7 +148,7 @@ public class NewBank {
 			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
-			if (!storageHealthy && !request.equals("7") && !request.equals("8")) {
+			if (!storageHealthy && !request.trim().equals("10") && !request.trim().equals("11")) {
 				return "FAIL";
 			}
 		}
@@ -549,7 +549,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			return "Transaction declined.";
 		}
 
-		if (!confirm("Confirm transfer if " + amount.toPlainString()
+		if (!confirm("Confirm transfer of " + amount.toPlainString()
 			+ " from " + from.getAccountName()
 			+ " to " + to.getAccountName(), in, out)) {
 				return null;
@@ -571,6 +571,8 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			return transferError;
 		}
 
+		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
+				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
     		return "Transfer declined: unable to save bank data.";
 		}
