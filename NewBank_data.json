@@ -7,6 +7,8 @@
       "passwordHash": "AIxwOS46v70PpHu8LtlqqZvUnhWXJ/y6Dy5qvrOp1gE=",
       "accounts": [
         {"accountId": "0c501732-213b-4e8c-b431-ed8f6c1fb81f", "accountName": "Checking", "accountType": "CURRENT", "balance": "250.00"}
+      ],
+      "transactions": [
       ]
     },
     {
@@ -15,6 +17,8 @@
       "passwordHash": "XohImNooBHFR0OVvjcYpJ3NgPQ1qq73WKhHvch0VQtg=",
       "accounts": [
         {"accountId": "aeade4cf-76be-458c-b9df-094ef863db50", "accountName": "Main", "accountType": "CURRENT", "balance": "1100.00"}
+      ],
+      "transactions": [
       ]
     },
     {
@@ -23,6 +27,18 @@
       "passwordHash": "nA2f0u+ivWmnnsQ4QYIqOMLooDMWgvqrTAHln+m4EIQ=",
       "accounts": [
         {"accountId": "2956a6e2-b255-4212-8352-d0bff76061e3", "accountName": "Savings", "accountType": "CURRENT", "balance": "1500.00"}
+      ],
+      "transactions": [
+      ]
+    },
+    {
+      "customerId": "4445a0d8-fcfe-4604-b6ee-547f6c37adcf",
+      "username": "matnau",
+      "passwordHash": "XohImNooBHFR0OVvjcYpJ3NgPQ1qq73WKhHvch0VQtg=",
+      "accounts": [
+
+      ],
+      "transactions": [
       ]
     }
   ]
