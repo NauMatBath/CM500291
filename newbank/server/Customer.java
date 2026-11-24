@@ -94,6 +94,13 @@ public class Customer {
 		accounts.add(account);		
 	}
 
+	public boolean removeAccount(Account account) {
+		if (account == null || account.getBalance().signum() != 0) {
+			return false;
+		}
+		return accounts.remove(account);
+	}
+
 	List<Account> getAccounts() {
 		return new ArrayList<>(accounts);
 	}

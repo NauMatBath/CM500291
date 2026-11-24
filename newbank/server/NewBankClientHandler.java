@@ -63,19 +63,20 @@ public class NewBankClientHandler extends Thread{
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - MOVE between my accounts\n6 - Create new account\n7 - Log out\n8 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - MOVE between my accounts\n6 - Create new account\n7 - Close account\n8 - Log out\n9 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
-				if (request == null || request.trim().equals("8")) {
+				if (request.trim().equals("8")) {
+					out.println("You have been logged out\n");
+					return;
+				}
+				if (request == null || request.trim().equals("9")) {
 					out.println("You have exited the application\n");	
 					menuShown = false;
 					return; // Connection closing is handled later
 				}
-				if (request.trim().equals("7")) {
-					out.println("You have been logged out\n");
-					return;
-				}
+				
 
 				System.out.println("Request from " + customer.getKey());
 				String response = bank.processRequest(customer, request.trim(), in, out);
