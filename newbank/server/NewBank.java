@@ -99,14 +99,7 @@ public class NewBank {
 		return bank;
 	}
 
-	// Add registerCustomer(username, password) for new users.
-	// Check that the username and password are not empty and the username is not taken.
-	// Give the new customer a unique customerId and add them to customers.
-	// Store a passwordHash instead of the original password.
-
-
 	// Check both username and password when logging in.
-
 	public synchronized boolean registerCustomer(String username, String password) {
 		if (!storageHealthy || username == null || username.isBlank() || password == null || password.isBlank() || findCustomerByUsername(username) != null) {
 			return false;
@@ -191,11 +184,6 @@ public class NewBank {
 			case "6":
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
-			// Add moveMoney(customer, amount, from, to) for MOVE.
-			// Only move or pay positive amounts when enough money is available.
-			// Return a helpful message when a command is not recognised.
-
-			//Add createAccount for NEWACCOUNT
 
 			default:
 				return "FAIL";
@@ -595,8 +583,5 @@ public class NewBank {
 
 // Load saved data when the server starts.
 // Only add demo data if no saved file exists.
-
-// Later: add offerLoan(), listLoans(), acceptLoan() and repayLoan().
-// Update protocol.txt when adding or changing commands.
 
 }

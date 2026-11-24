@@ -7,8 +7,6 @@ import java.io.PrintWriter;
 import java.net.Socket;
 
 public class NewBankClientHandler extends Thread{
-
-	// Add showHelp() to list available commands.
 	
 	private NewBank bank;
 	private BufferedReader in;
@@ -162,7 +160,7 @@ public class NewBankClientHandler extends Thread{
 					break;
 				case "2":
 					registerCustomer();
-					menuShown = true; // Let's keep the menu open when someone selects Register until ticket 4 is ready.
+					menuShown = true; 
 					break;
 				case "3":
 					menuShown = false;

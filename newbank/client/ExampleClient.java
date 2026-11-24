@@ -7,12 +7,7 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.net.UnknownHostException;
 
-public class ExampleClient extends Thread{
-	// Add showMenu() to display numbered choices.
-	// Display the login/register menu sent by NewBankClientHandler.
-
-	// Add showHelp() to explain the commands.
-	
+public class ExampleClient extends Thread{	
 	private Socket server;
 	private PrintWriter bankServerOut;	
 	private BufferedReader userInput;
@@ -20,7 +15,6 @@ public class ExampleClient extends Thread{
 	
 	public ExampleClient(String ip, int port) throws UnknownHostException, IOException {
 		server = new Socket(ip,port);
-		// Potentially hide the password while the user types it.
 		userInput = new BufferedReader(new InputStreamReader(System.in)); 
 		bankServerOut = new PrintWriter(server.getOutputStream(), true); 
 		
@@ -50,8 +44,6 @@ public class ExampleClient extends Thread{
 			try {
 				while(true) {
 					String command = userInput.readLine();
-					// Send the user's menu choice or registration details to the server.
-					// Add quit() to close the connection and exit.
 					bankServerOut.println(command);
 				}				
 			} catch (IOException e) {

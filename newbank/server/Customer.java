@@ -11,10 +11,6 @@ import java.util.UUID;
 
 // Holds all accounts belonging to one customer
 public class Customer {
-	
-	// Add fields: final String customerId, String username, String passwordHash.
-	// Add profile fields: String fullName, String email, String phoneNumber.
-	// passwordHash stores a protected version of the password.
 	private ArrayList<Account> accounts;
 	private String username;
 	private String password;
@@ -66,7 +62,6 @@ public class Customer {
 		return username;
 	}
 
-	// There should also be a method to change Passwords
 	public boolean checkPassword(String input) 
 	{
 		return password.equals(hash(input));
@@ -111,19 +106,4 @@ public class Customer {
 		}
 		return null;
 	}
-	
-	// Add deleteAccount(accountName), if balance in the account is 0 delete automatically, 
-	// else if balance > 0 && the user has more than one account ask to transfer remaining balance to another account.
-
-	// Add updateUsername(newUsername); check name availability in NewBank do not allow duplicates.
-
-	// Add updateEmail(newEmail) and updatePhoneNumber(newNumber).
-
-	// Add changePassword(newPassword).
-	
-	// Add getTotalBalance() to add up the balances of all accounts.
-	
-	// Add getTotalBalance() to add up the balances of one account.
-
-
 }
