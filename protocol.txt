@@ -7,7 +7,7 @@ Returns a list of all the customers accounts along with their current balance
 e.g. Main: 1000.0 
 
 NEWACCOUNT
-Select 5 from banking menu.
+Select 6 from banking menu.
 Prompts for account type : 1 = Savings, 2 = Current, 0 = Cancel.
 Prompts user to input an account name, or 0 to cancel.
 

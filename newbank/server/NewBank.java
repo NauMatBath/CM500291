@@ -184,6 +184,10 @@ public class NewBank {
 			case "6":
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
+			case "7":
+			case "CLOSEACCOUNT":
+				return closeAccount(customer, in, out);
+
 
 			default:
 				return "FAIL";
@@ -263,6 +267,82 @@ public class NewBank {
 				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
 			}
 			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+		}
+	}
+
+	private String closeAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Close an account");
+		out.println("Choose the account you would like to close:");
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		BigDecimal balance;
+		List<Account> destinations;
+		synchronized (this) {
+			if (!getAccounts(customer).contains(account)) {
+				return "Account closure declined. That account is no longer available.";
+			}
+			balance = account.getBalance();
+			destinations = getAccounts(customer);
+			destinations.remove(account);
+		}
+
+		Account destination = null;
+		if (balance.signum() > 0) {
+			if (destinations.isEmpty()) {
+				return "Account closure declined. " + account.getAccountName() + " contains "
+						+ balance.toPlainString() + " and you have no other account to receive it.";
+			}
+			out.println();
+			out.println("This account contains " + balance.toPlainString() + ".");
+			out.println("Choose another of your accounts to receive the remaining balance:");
+			destination = selectAccount(destinations, in, out);
+			if (destination == null) {
+				return null;
+			}
+		}
+
+		out.println();
+		out.println("Account closure details");
+		out.println("Account to close: " + account.getAccountName());
+		out.println("Remaining balance: " + balance.toPlainString());
+		if (destination != null) {
+			out.println("Move remaining balance to: " + destination.getAccountName());
+		}
+		if (!confirm("Close this account", in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			if (!storageHealthy) {
+				return "Account closure declined. Bank data could not be saved.";
+			}
+			Customer owner = customers.get(customer.getKey());
+			if (owner == null || !owner.getAccounts().contains(account)) {
+				return "Account closure declined. That account is no longer available.";
+			}
+			if (account.getBalance().compareTo(balance) != 0) {
+				return "Account closure declined. The balance changed. Please try again.";
+			}
+			if (destination != null) {
+				String transferError = transferBetweenAccounts(owner, balance, account, destination);
+				if (transferError != null) {
+					return "Account closure declined. " + transferError;
+				}
+			}
+			owner.removeAccount(account);
+			if (!saveAfterChange()) {
+				return "Account closure declined. Unable to save bank data.";
+			}
+			if (destination != null) {
+				return "Account closed: " + account.getAccountName() + ". Moved "
+						+ balance.toPlainString() + " to " + destination.getAccountName()
+						+ ". New balance: " + destination.getBalance().toPlainString();
+			}
+			return "Account closed: " + account.getAccountName() + ".";
 		}
 	}
 
@@ -372,33 +452,12 @@ public class NewBank {
 			return "Transfer declined. Customer not found";
 		}
 
-		if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
-			return "Transfer declined. Invalid amount";
-		}
-
 		Account from = owner.findAccount(fromName);
 		Account to = owner.findAccount(toName);
-		
-		if (from == null || to == null) {
-			return "Transfer declined. One or both accounts were not found.";
+		String transferError = transferBetweenAccounts(owner, amount, from, to);
+		if (transferError != null) {
+			return transferError;
 		}
-
-		if (from == to) {
-        	return "Transfer declined. Choose two different accounts.";
-    	}
-
-		if (!from.canWithdraw(amount)) {
-        	return "Transfer declined. Insufficient funds.";
-    	}
-
-		if (!from.withdraw(amount)) {
-        	return "Transfer declined. Source account could not be debited.";
-    	}
-
-		if (!to.deposit(amount)) {
-        		from.deposit(amount);
-        		return "Transfer declined. Destination account could not be credited.";
-    	}
 
 		if (!saveAfterChange()) {
     		return "Transfer declined: unable to save bank data.";
@@ -412,6 +471,34 @@ public class NewBank {
             + from.getBalance().toPlainString()
             + ", " + to.getAccountName() + " "
             + to.getBalance().toPlainString() + ".";
+	}
+
+	private String transferBetweenAccounts(Customer owner, BigDecimal amount, Account from, Account to) {
+		if (!storageHealthy) {
+			return "Transfer declined. Bank data could not be saved.";
+		}
+		if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
+			return "Transfer declined. Invalid amount";
+		}
+		List<Account> accounts = owner.getAccounts();
+		if (from == null || to == null || !accounts.contains(from) || !accounts.contains(to)) {
+			return "Transfer declined. One or both accounts were not found.";
+		}
+		if (from == to) {
+			return "Transfer declined. Choose two different accounts.";
+		}
+		if (!from.canWithdraw(amount)) {
+			return "Transfer declined. Insufficient funds.";
+		}
+		if (!from.withdraw(amount)) {
+			return "Transfer declined. Source account could not be debited.";
+		}
+
+		if (!to.deposit(amount)) {
+			from.deposit(amount);
+			return "Transfer declined. Destination account could not be credited.";
+		}
+		return null;
 	}
 
 	private boolean confirm(String prompt, BufferedReader in, PrintWriter out) throws IOException {
@@ -435,7 +522,10 @@ public class NewBank {
 	}
 
 	private Account selectAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		List<Account> accounts = getAccounts(customer);
+		return selectAccount(getAccounts(customer), in, out);
+	}
+
+	private Account selectAccount(List<Account> accounts, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
 		if (accounts.isEmpty()) {
 			out.println("No accounts exist.");
