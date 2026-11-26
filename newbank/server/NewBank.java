@@ -101,14 +101,7 @@ public class NewBank {
 		return bank;
 	}
 
-	// Add registerCustomer(username, password) for new users.
-	// Check that the username and password are not empty and the username is not taken.
-	// Give the new customer a unique customerId and add them to customers.
-	// Store a passwordHash instead of the original password.
-
-
 	// Check both username and password when logging in.
-
 	public synchronized boolean registerCustomer(String username, String password) {
 		if (!storageHealthy || username == null || username.isBlank() || password == null || password.isBlank() || findCustomerByUsername(username) != null) {
 			return false;
@@ -155,7 +148,7 @@ public class NewBank {
 			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
-			if (!storageHealthy && !request.trim().equals("8") && !request.trim().equals("9")) {
+			if (!storageHealthy && !request.trim().equals("9") && !request.trim().equals("10")) {
 				return "FAIL";
 			}
 		}
@@ -198,17 +191,16 @@ public class NewBank {
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "7":
+			case "CLOSEACCOUNT":
+				return closeAccount(customer, in, out);
+			case "8":
 			case "HISTORY":
 				return showHistory(customer);
-			case "8":
-				return "LOGOUT";
 			case "9":
+				return "LOGOUT";
+			case "10":
 				return "EXIT";
-			// Add moveMoney(customer, amount, from, to) for MOVE.
-			// Only move or pay positive amounts when enough money is available.
-			// Return a helpful message when a command is not recognised.
 
-			//Add createAccount for NEWACCOUNT
 
 			default:
 				return "FAIL";
@@ -302,6 +294,82 @@ public class NewBank {
 				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
 			}
 			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+		}
+	}
+
+	private String closeAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Close an account");
+		out.println("Choose the account you would like to close:");
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		BigDecimal balance;
+		List<Account> destinations;
+		synchronized (this) {
+			if (!getAccounts(customer).contains(account)) {
+				return "Account closure declined. That account is no longer available.";
+			}
+			balance = account.getBalance();
+			destinations = getAccounts(customer);
+			destinations.remove(account);
+		}
+
+		Account destination = null;
+		if (balance.signum() > 0) {
+			if (destinations.isEmpty()) {
+				return "Account closure declined. " + account.getAccountName() + " contains "
+						+ balance.toPlainString() + " and you have no other account to receive it.";
+			}
+			out.println();
+			out.println("This account contains " + balance.toPlainString() + ".");
+			out.println("Choose another of your accounts to receive the remaining balance:");
+			destination = selectAccount(destinations, in, out);
+			if (destination == null) {
+				return null;
+			}
+		}
+
+		out.println();
+		out.println("Account closure details");
+		out.println("Account to close: " + account.getAccountName());
+		out.println("Remaining balance: " + balance.toPlainString());
+		if (destination != null) {
+			out.println("Move remaining balance to: " + destination.getAccountName());
+		}
+		if (!confirm("Close this account", in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			if (!storageHealthy) {
+				return "Account closure declined. Bank data could not be saved.";
+			}
+			Customer owner = customers.get(customer.getKey());
+			if (owner == null || !owner.getAccounts().contains(account)) {
+				return "Account closure declined. That account is no longer available.";
+			}
+			if (account.getBalance().compareTo(balance) != 0) {
+				return "Account closure declined. The balance changed. Please try again.";
+			}
+			if (destination != null) {
+				String transferError = transferBetweenAccounts(owner, balance, account, destination);
+				if (transferError != null) {
+					return "Account closure declined. " + transferError;
+				}
+			}
+			owner.removeAccount(account);
+			if (!saveAfterChange()) {
+				return "Account closure declined. Unable to save bank data.";
+			}
+			if (destination != null) {
+				return "Account closed: " + account.getAccountName() + ". Moved "
+						+ balance.toPlainString() + " to " + destination.getAccountName()
+						+ ". New balance: " + destination.getBalance().toPlainString();
+			}
+			return "Account closed: " + account.getAccountName() + ".";
 		}
 	}
 
@@ -470,36 +538,13 @@ public class NewBank {
 			return "Move declined. Customer not found.";
 		}
 
-		if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
-			return "Move declined. Enter a positive amount with no more than two decimal places.";
-		}
-
 		Account from = owner.findAccount(fromName);
 		Account to = owner.findAccount(toName);
-		
-		if (from == null || to == null) {
-			return "Move declined. One or both accounts could not be found among your accounts.";
+		String transferError = transferBetweenAccounts(owner, amount, from, to);
+		if (transferError != null) {
+			return transferError;
 		}
 
-		if (from == to) {
-			return "Move declined. Please choose two different accounts.";
-		}
-
-		if (!from.canWithdraw(amount)) {
-			return "Move declined. Your " + from.getAccountName() + " account has insufficient funds.";
-		}
-
-		if (!from.withdraw(amount)) {
-			return "Move declined. Money could not be taken from your " + from.getAccountName() + " account.";
-		}
-
-		if (!to.deposit(amount)) {
-			from.deposit(amount);
-			return "Move declined. Money could not be added to your " + to.getAccountName() + " account.";
-		}
-
-		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
-				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
 			return "Move declined. Unable to save bank data.";
 		}
@@ -509,6 +554,36 @@ public class NewBank {
 				+ to.getAccountName() + " account.\n"
 				+ "New balance for " + from.getAccountName() + ": " + from.getBalance().toPlainString()
 				+ "\nNew balance for " + to.getAccountName() + ": " + to.getBalance().toPlainString();
+	}
+
+	private String transferBetweenAccounts(Customer owner, BigDecimal amount, Account from, Account to) {
+		if (!storageHealthy) {
+			return "Move declined. Bank data could not be saved.";
+		}
+		if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
+			return "Move declined. Enter a positive amount with no more than two decimal places.";
+		}
+		List<Account> accounts = owner.getAccounts();
+		if (from == null || to == null || !accounts.contains(from) || !accounts.contains(to)) {
+			return "Move declined. One or both accounts could not be found among your accounts.";
+		}
+		if (from == to) {
+			return "Move declined. Please choose two different accounts.";
+		}
+		if (!from.canWithdraw(amount)) {
+			return "Move declined. Your " + from.getAccountName() + " account has insufficient funds.";
+		}
+		if (!from.withdraw(amount)) {
+			return "Move declined. Money could not be taken from your " + from.getAccountName() + " account.";
+		}
+
+		if (!to.deposit(amount)) {
+			from.deposit(amount);
+			return "Move declined. Money could not be added to your " + to.getAccountName() + " account.";
+		}
+		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
+				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
+		return null;
 	}
 
 	private boolean confirm(String prompt, BufferedReader in, PrintWriter out) throws IOException {
@@ -720,8 +795,5 @@ public class NewBank {
 
 // Load saved data when the server starts.
 // Only add demo data if no saved file exists.
-
-// Later: add offerLoan(), listLoans(), acceptLoan() and repayLoan().
-// Update protocol.txt when adding or changing commands.
 
 }

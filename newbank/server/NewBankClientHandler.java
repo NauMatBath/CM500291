@@ -7,8 +7,6 @@ import java.io.PrintWriter;
 import java.net.Socket;
 
 public class NewBankClientHandler extends Thread{
-
-	// Add showHelp() to list available commands.
 	
 	private NewBank bank;
 	private BufferedReader in;
@@ -65,7 +63,7 @@ public class NewBankClientHandler extends Thread{
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Move money between my accounts\n6 - Create new account\n7 - Transaction history (HISTORY)\n8 - Log out\n9 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Move money between my accounts\n6 - Create new account\n7 - Close account\n8 - Transaction history (HISTORY)\n9 - Log out\n10 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
@@ -162,7 +160,7 @@ public class NewBankClientHandler extends Thread{
 					break;
 				case "2":
 					registerCustomer();
-					menuShown = true; // Let's keep the menu open when someone selects Register until ticket 4 is ready.
+					menuShown = true;
 					break;
 				case "3":
 					menuShown = false;

@@ -7,7 +7,6 @@ import java.util.UUID;
 //Represents ONE bank account
 public class Account {
 	
-	// Add fields: final String accountId, String accountType e.g we can have a type savings account (possibly have these as an enum?).
 	public enum AccountType{
 		CURRENT,
 		SAVINGS
@@ -110,10 +109,4 @@ public class Account {
 	private static boolean isPositiveMoney(BigDecimal amount) {
 		return amount != null && amount.signum() > 0 && amount.stripTrailingZeros().scale() <= 2;
 	}
-
-	// Add renameAccount(newName).
-
-	// Add getTransactionHistory() to show payments and transfers we need a datafile which gets updated after each pay,move,deposit etc...
-
-
 }
