@@ -270,6 +270,63 @@ public class NewBank {
 		}
 	}
 
+	private String renameAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Rename an account");
+		out.println("Choose the account you would like to rename:");
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		while (true) {
+
+			out.println("Enter a new account name, or 0 to cancel:");
+			String newAccountName = in.readLine();
+
+			if (newAccountName == null) {
+				return null;
+			}
+
+			newAccountName = newAccountName.trim();
+
+			if (newAccountName.isEmpty()) {
+				out.println("Account name cannot be empty.");
+				continue;
+			}
+
+			if (newAccountName.equals("0")) {
+				return "Account rename cancelled.";
+			}
+
+			if (newAccountName.length() > 30) {
+				out.println("Account name cannot exceed 30 characters.");
+				continue;
+			}
+
+			// Checks to prevent duplicate account names for the same customer.
+			synchronized (this) {
+				Customer accountHolder = customers.get(customer.getKey());
+
+				if (!accountHolder.getAccounts().contains(account)) {
+					return "That account is no longer available";
+				}
+				if (accountHolder.findAccount(newAccountName) != null) {
+					out.println("You already have an account with that name. Choose a different name.");
+					continue;
+				}
+				if (!account.renameAccount(newAccountName)) {
+					return "Unable to rename account";
+				}
+				if (!saveAfterChange()) {
+					return "Rename declined: unable to save bank data.";
+				}
+			}
+			return "Account successfully renamed to: " + newAccountName;
+		}
+	}
+
+
 	private String closeAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
 		out.println("Close an account");

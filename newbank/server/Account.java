@@ -106,6 +106,14 @@ public class Account {
 		return true;
 	}
 
+	public boolean renameAccount(String newName) {
+		if (newName == null || newName.isBlank()) {
+			return false;
+		}
+		accountName = newName;
+		return true;
+	}
+
 	private static boolean isPositiveMoney(BigDecimal amount) {
 		return amount != null && amount.signum() > 0 && amount.stripTrailingZeros().scale() <= 2;
 	}
