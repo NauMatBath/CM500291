@@ -185,6 +185,9 @@ public class NewBank {
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "7":
+			case "RENAMEACCOUNT":
+				return renameAccount(customer, in, out);
+			case "8":
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
 
