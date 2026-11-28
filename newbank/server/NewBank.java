@@ -236,6 +236,9 @@ public class NewBank {
 			}
 
 			String accountName = readAccountName(in, out);
+			if (accountName == null) {
+				return null;
+			}
 
 			// Checks to prevent duplicate account names for the same customer.
 			synchronized (this) {
@@ -245,13 +248,16 @@ public class NewBank {
 					out.println("You already have an account with that name. Choose a different name.");
 					continue;
 				}
-
 				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
+				if (!saveAfterChange()) {
+					return "Creation declined: unable to save bank data.";
+				}
 			}
 			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
 		}
 	}
 
+	//prompts user for specific account and what they want to rename it to.
 	private String renameAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
 		out.println("Rename an account");
@@ -264,6 +270,9 @@ public class NewBank {
 		while (true) {
 
 			String newAccountName = readAccountName(in, out);
+			if (newAccountName == null) {
+				return null;
+			}
 
 			// Checks to prevent duplicate account names for the same customer.
 			synchronized (this) {
@@ -310,6 +319,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 
 			if (accountName.length() > 30) {
 				out.println("Account name cannot exceed 30 characters.");
+				continue;
             }
 			return accountName;
 		}
