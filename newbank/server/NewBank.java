@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.StringJoiner;
 
 //contains the banking data and business logic.
 public class NewBank {
@@ -143,7 +145,10 @@ public class NewBank {
 	// Check for missing details and invalid amounts.
 	String processRequest(CustomerID customer, String request, BufferedReader in, PrintWriter out) throws IOException {
 		synchronized (this) {
-			if (!storageHealthy || request == null || customer == null || !customers.containsKey(customer.getKey())) {
+			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
+				return "FAIL";
+			}
+			if (!storageHealthy && !request.trim().equals("10") && !request.trim().equals("11")) {
 				return "FAIL";
 			}
 		}
@@ -154,7 +159,8 @@ public class NewBank {
 		//Allow direct commands such as MOVE 100 MAIN SAVINGS - Amount, From which account to where
 		if (parts[0].equalsIgnoreCase("MOVE") && parts.length > 1) {
 			if (parts.length != 4 || !isValidAmount(parts[1])) {
-				return "Usage: Move <Amount> <From> <To> " + "(positve whole amount or exactly two decimal places).";
+				return "Usage: MOVE <amount> <from account> <to account> "
+						+ "(a positive whole amount or exactly two decimal places).";
 			}
 
 			return moveMoney(
@@ -185,12 +191,18 @@ public class NewBank {
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "7":
+			case "HISTORY":
+				return showHistory(customer);
+			case "8":
 			case "RENAMEACCOUNT":
 				return renameAccount(customer, in, out);
-			case "8":
+			case "9":
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
-
+			case "10":
+				return "LOGOUT";
+			case "11":
+				return "EXIT";
 
 			default:
 				return "FAIL";
@@ -200,6 +212,20 @@ public class NewBank {
 	private synchronized String showMyAccounts(CustomerID customer) {
 		String accounts = customers.get(customer.getKey()).accountsToString();
 		return accounts.isEmpty() ? "You have no accounts." : accounts;
+	}
+
+	private synchronized String showHistory(CustomerID customer) {
+		List<Transaction> transactions = customers.get(customer.getKey()).getTransactions();
+		if (transactions.isEmpty()) {
+			return "No transaction history found.";
+		}
+
+		StringJoiner history = new StringJoiner("\n");
+		int first = Math.max(0, transactions.size() - 50);
+		for (int i = transactions.size() - 1; i >= first; i--) {
+			history.add(transactions.get(i).toString());
+		}
+		return history.toString();
 	}
 
 	private synchronized List<Account> getAccounts(CustomerID customerId) {
@@ -403,14 +429,30 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 	private String depositAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to deposit into. Please create an account first.";
+		}
+
+		out.println();
+		out.println("Deposit money");
+		out.println("Choose which of your accounts to deposit into:");
 		Account account = selectAccount(customer, in, out);
 		if (account == null) {
 			return null;
 		}
 
+		out.println();
+		out.println("How much would you like to deposit?");
 		BigDecimal amount = readAmount(in, out);
-		if (amount == null || !confirm("Confirm deposit of " + amount.toPlainString()
-				+ " into " + account.getAccountName(), in, out)) {
+		if (amount == null) {
+			return null;
+		}
+
+		out.println();
+		out.println("Deposit details");
+		out.println("To your account: " + account.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Make this deposit", in, out)) {
 			return null;
 		}
 
@@ -421,33 +463,51 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			if (!account.deposit(amount)) {
 				return "Deposit could not be completed.";
 			}
+			customers.get(customer.getKey()).addTransaction(new Transaction(
+					"DEPOSIT " + account.getAccountName() + " " + amount.toPlainString(), LocalDate.now()));
 			if (!saveAfterChange()) {
 				return "Deposit declined: unable to save bank data.";
 			}
-			return "Deposit successful. New balance for " + account;
+			return "Deposit complete. Added " + amount.toPlainString() + " to your "
+					+ account.getAccountName() + " account.\n"
+					+ "New balance for " + account.getAccountName() + ": "
+					+ account.getBalance().toPlainString();
 		}
 	}
 
 	private String withdrawAmount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to withdraw from. Please create an account first.";
+		}
+
+		out.println();
+		out.println("Withdraw money");
+		out.println("Choose which of your accounts to withdraw from:");
 		Account account = selectAccount(customer, in, out);
 		if (account == null) {
 			return null;
 		}
 
+		out.println();
+		out.println("How much would you like to withdraw?");
 		BigDecimal amount = readAmount(in, out);
 		if (amount == null) {
 			return null;
 		}
 
-		String insufficientFunds = "Withdrawal declined. Insufficient funds.";
+		String insufficientFunds = "Withdrawal declined. Your " + account.getAccountName()
+				+ " account has insufficient funds.";
 		synchronized (this) {
 			if (!account.canWithdraw(amount)) {
 				return insufficientFunds;
 			}
 		}
 
-		if (!confirm("Confirm withdrawal of " + amount.toPlainString()
-				+ " from " + account.getAccountName(), in, out)) {
+		out.println();
+		out.println("Withdrawal details");
+		out.println("From your account: " + account.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Withdraw this amount", in, out)) {
 			return null;
 		}
 
@@ -458,46 +518,71 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			if (!account.withdraw(amount)) {
 				return insufficientFunds;
 			}
+			customers.get(customer.getKey()).addTransaction(new Transaction(
+					"WITHDRAW " + account.getAccountName() + " " + amount.toPlainString(), LocalDate.now()));
 			if (!saveAfterChange()) {
 				return "Withdrawal declined: unable to save bank data.";
 			}
-			return "Withdrawal successful. New balance for " + account;
+			return "Withdrawal complete. Withdrew " + amount.toPlainString() + " from your "
+					+ account.getAccountName() + " account.\n"
+					+ "New balance for " + account.getAccountName() + ": "
+					+ account.getBalance().toPlainString();
 		}
 	}
 
 	private String moveMoney(CustomerID	customer, BufferedReader in, PrintWriter out) throws IOException {
 		if (getAccounts(customer).size() < 2) {
-			return "Transfer declined. You need at least two accounts.";
+			return "You need at least two accounts to move money between them.";
 		}
 
-		BigDecimal amount = readAmount(in, out);
-		if (amount == null) {
-			return null;
-		}
+		out.println();
+		out.println("Move money between your accounts");
 
-		//Select source
-		out.println("Select the account to transfer FROM");
+		out.println();
+		out.println("Choose the account the money will come from:");
 		Account from = selectAccount(customer, in, out);
 		if (from == null) {
 			return null;
 		}
+		synchronized (this) {
+			if (from.getBalance().signum() == 0) {
+				return "Move declined. Your " + from.getAccountName() + " account is empty.";
+			}
+		}
 
-		//Select destination
-		out.println("Select the account to transfer TO");
-		Account to = selectAccount(customer, in, out);
+		out.println();
+		out.println("How much would you like to move from your " + from.getAccountName() + " account?");
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null) {
+			return null;
+		}
+		synchronized (this) {
+			if (!from.canWithdraw(amount)) {
+				return "Move declined. Your " + from.getAccountName() + " account has insufficient funds.";
+			}
+		}
+
+		out.println();
+		out.println("Choose the account that will receive the money from " + from.getAccountName() + ":");
+		List<Account> destinations = getAccounts(customer);
+		destinations.remove(from);
+		Account to = selectAccount(destinations, in, out);
 		if (to == null) {
 			return null;
 		}
 
 		if (from == to) {
-			return "Transaction declined.";
+			return "Move declined. Please choose two different accounts.";
 		}
 
-		if (!confirm("Confirm transfer if " + amount.toPlainString()
-			+ " from " + from.getAccountName()
-			+ " to " + to.getAccountName(), in, out)) {
-				return null;
-			}
+		out.println();
+		out.println("Move details");
+		out.println("From your account: " + from.getAccountName());
+		out.println("To your account: " + to.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Move this money", in, out)) {
+			return null;
+		}
 		return moveMoney(customer, amount, from.getAccountName(), to.getAccountName());
 	}
 
@@ -505,7 +590,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 		Customer owner = customers.get(customer.getKey());
 
 		if (owner == null) {
-			return "Transfer declined. Customer not found";
+			return "Move declined. Customer not found.";
 		}
 
 		Account from = owner.findAccount(fromName);
@@ -515,18 +600,17 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			return transferError;
 		}
 
+		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
+				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
-    		return "Transfer declined: unable to save bank data.";
+			return "Move declined. Unable to save bank data.";
 		}
 
-		return "Transfer successful. Moved " + amount.toPlainString()
-            + " from " + from.getAccountName()
-            + " to " + to.getAccountName()
-            + ". New balances: "
-            + from.getAccountName() + " "
-            + from.getBalance().toPlainString()
-            + ", " + to.getAccountName() + " "
-            + to.getBalance().toPlainString() + ".";
+		return "Move complete. Moved " + amount.toPlainString()
+				+ " from your " + from.getAccountName() + " account to your "
+				+ to.getAccountName() + " account.\n"
+				+ "New balance for " + from.getAccountName() + ": " + from.getBalance().toPlainString()
+				+ "\nNew balance for " + to.getAccountName() + ": " + to.getBalance().toPlainString();
 	}
 
 	private String transferBetweenAccounts(Customer owner, BigDecimal amount, Account from, Account to) {
@@ -584,16 +668,15 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	private Account selectAccount(List<Account> accounts, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("No accounts exist.");
 			return null;
 		}
 
-		out.println("Accounts");
+		out.println("Your accounts");
 		for (int i = 0; i < accounts.size(); i++) {
 			out.println((i + 1) + " - " + accounts.get(i));
 		}
 		out.println();
-		out.println("Enter an account number, or 0 to cancel:");
+		out.println("Enter the number beside the account, or 0 to cancel:");
 
 		String input;
 		while ((input = in.readLine()) != null) {
@@ -610,13 +693,19 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			} catch (NumberFormatException e) {
 			}
 			out.println();
-			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+			out.println("Invalid choice. Enter a listed number, or 0 to cancel:");
 		}
 		return null;
 	}
 
 	private String payCustomer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException{
-		out.println("Please enter the username of the user who you would like to pay"); 
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to pay from. Please create an account first.";
+		}
+
+		out.println();
+		out.println("Pay another customer");
+		out.println("Enter the recipient's username:");
 		String receiverUserName = in.readLine();
 		if(receiverUserName == null){
 			return null;
@@ -625,27 +714,47 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			receiverUserName = receiverUserName.trim();
 		}
 		Customer receiver = findCustomerByUsername(receiverUserName);
+		if (receiver == null) {
+			return "Customer not found. Please check the username and try again.";
+		}
 
 		CustomerID receiverID = new CustomerID(receiver.getCustomerId());
-		out.println("Please confirm the users account that you would like to pay into"); 
+		out.println();
+		out.println("Choose which of " + receiver.getUsername() + "'s accounts to pay into:");
 		Account payIntoAccount = selectAccountToReceiveMoney(receiverID, in, out);
 		if (payIntoAccount == null){
 			return null;
 		}
 		
-		out.println("Please select the account you wish to pay from"); 
+		out.println();
+		out.println("Choose which of your accounts to pay from:");
 		Account payFromAccount = selectAccount(customer, in, out);
 		if (payFromAccount == null){
 			return null;
 		}
 
-		out.println("Please confirm the transaction value"); 
+		out.println();
+		out.println("How much would you like to pay?");
 		BigDecimal amount = readAmount(in, out);
 		if(amount == null){
 			return null;
 		}
 
-		if(!confirm("Confirm payment of " + amount.toPlainString() + " to " + receiverUserName + " from " + payFromAccount.getAccountName(), in, out)){
+		String insufficientFunds = "Payment declined. Your " + payFromAccount.getAccountName()
+				+ " account has insufficient funds.";
+		synchronized (this) {
+			if (!payFromAccount.canPay(amount)) {
+				return insufficientFunds;
+			}
+		}
+
+		out.println();
+		out.println("Payment details");
+		out.println("From your account: " + payFromAccount.getAccountName());
+		out.println("To customer: " + receiver.getUsername());
+		out.println("To account: " + payIntoAccount.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if(!confirm("Send this payment", in, out)){
 			return null;
 		}
 
@@ -654,20 +763,32 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 				return "That account is no longer available";
 			}
 			if((customer.getKey()).equals(receiverID.getKey())){
-				return "Payment must be made to another customer account, not your own";
+				return "Please choose another customer to pay.";
 			}
 			if(!payFromAccount.canPay(amount)){
-				return "Payment declined. Insufficient funds";
+				return insufficientFunds;
 			}
 			else{
 				payFromAccount.makePayment(amount);
 				payIntoAccount.receivePayment(amount);
 
+				LocalDate date = LocalDate.now();
+				Customer sender = customers.get(customer.getKey());
+				sender.addTransaction(new Transaction("PAY " + receiver.getUsername()
+						+ " " + payIntoAccount.getAccountName() + " from "
+						+ payFromAccount.getAccountName() + " " + amount.toPlainString(), date));
+				receiver.addTransaction(new Transaction("RECEIVE " + sender.getUsername()
+						+ " " + payFromAccount.getAccountName() + " into "
+						+ payIntoAccount.getAccountName() + " " + amount.toPlainString(), date));
+
 				if (!saveAfterChange()) {
 					return "Payment declined: unable to save bank data.";
 				}
 
-				return ("Payment successful. New balance for " + payFromAccount.getAccountName() + " is " + payFromAccount.getBalance());
+				return "Payment sent. You paid " + amount.toPlainString() + " to "
+						+ receiver.getUsername() + "'s " + payIntoAccount.getAccountName() + " account.\n"
+						+ "New balance for " + payFromAccount.getAccountName() + ": "
+						+ payFromAccount.getBalance().toPlainString();
 			}
 		}
 	}
@@ -677,16 +798,16 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 		List<Account> accounts = getAccounts(customer);
 		out.println();
 		if (accounts.isEmpty()) {
-			out.println("No accounts exist.");
+			out.println("This customer has no accounts available to receive a payment.");
 			return null;
 		}
 
-		out.println("Accounts");
+		out.println("Recipient's accounts");
 		for (int i = 0; i < accounts.size(); i++) {
 			out.println((i + 1) + " - " + accounts.get(i).getAccountName());
 		}
 		out.println();
-		out.println("Enter an account number, or 0 to cancel:");
+		out.println("Enter the number beside the receiving account, or 0 to cancel:");
 
 		String input;
 		while ((input = in.readLine()) != null) {
@@ -703,14 +824,14 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			} catch (NumberFormatException e) {
 			}
 			out.println();
-			out.println("Invalid account number. Enter a listed number, or 0 to cancel:");
+			out.println("Invalid choice. Enter the number beside the receiving account, or 0 to cancel:");
 		}
 		return null;
 	}
 
 	private BigDecimal readAmount(BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
-		out.println("Enter a positive amount:");
+		out.println("Enter a positive amount, such as 100 or 100.50:");
 		String input;
 		while ((input = in.readLine()) != null) {
 			input = input.trim();
