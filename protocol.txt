@@ -1,41 +1,191 @@
-This document details the protocol for interacting with the NewBank server.  
+NEWBANK PROTOCOL
 
-A customer enters the command below and sees the messages returned 
+CONNECTION AND INPUT
+The example client connects to localhost on TCP port 14002.
+Send each menu choice, command or answer on a separate line by pressing Enter.
+Responses may contain several lines, account lists and blank lines.
+Wait for the next prompt before entering an answer.
+
+WELCOME MENU
+1 - Log in
+2 - Register
+3 - Exit
+
+Log in
+Enter an existing username and then its password.
+An unknown username shows an error and prompts for another username.
+For a recognised username, each wrong password reduces the three allowed
+password attempts and displays the number remaining.
+After three wrong passwords, the customer is locked and cannot log in.
+A successful login resets the failed-password count and opens the banking menu.
+Login attempts and locks are held in memory and reset when the server restarts.
+
+Register
+Enter a username of at least four characters that is not already taken.
+An exact duplicate shows "Error: Username is already taken" and prompts for
+another username before asking for a password.
+Enter a password of at least four characters, then repeat it to confirm.
+Usernames and passwords must not be blank. Usernames are case-sensitive:
+Alice and alice are different usernames. Registration and login preserve spaces.
+Registration is also checked when saving, so simultaneous attempts cannot
+create two customers with the same username.
+Successful registration returns to the welcome menu. A new customer has no
+bank accounts and must create one after logging in.
+Registration fails if the username becomes taken or the details cannot be saved.
+
+BANKING MENU
+After logging in, use a number or the command shown beside it:
+1  - Show my accounts               SHOWMYACCOUNTS
+2  - Deposit                       DEPOSIT
+3  - Withdraw                      WITHDRAW
+4  - Pay another customer          PAY
+5  - Move between my accounts      MOVE
+6  - Create a new account          NEWACCOUNT
+7  - Close an account              CLOSEACCOUNT
+8  - Transaction history           HISTORY
+9  - Log out
+10 - Exit
+
+Banking commands are case-insensitive; surrounding command spaces are ignored.
+Account names and usernames are case-sensitive.
+Log out and Exit use the numbers above, rather than text commands.
+An unrecognised banking command returns FAIL.
+After a completed, cancelled or declined operation, the banking menu is shown again.
+
+ACCOUNT SELECTION, AMOUNTS AND CONFIRMATION
+Choose an account using the number beside it in the displayed list.
+These numbers are list positions, not permanent account IDs.
+Enter 0 to cancel where the account or account-creation prompt offers it.
+Invalid account numbers or non-numeric choices prompt again.
+
+Amounts must be positive whole numbers or have exactly two decimal places.
+Examples: 100, 100.00 and 100.50 are accepted; 0, -10, 100.5 and 100.501 are rejected.
+Whole amounts are treated as two-decimal amounts: 100 becomes 100.00.
+Invalid amounts prompt again. Entering 0 at an amount prompt does not cancel.
+
+At a confirmation prompt, enter yes or y to proceed, or no or n to cancel.
+Confirmation answers are case-insensitive. Other answers prompt again.
+Cancelling before confirmation leaves balances unchanged.
 
 SHOWMYACCOUNTS
-Returns a list of all the customers accounts along with their current balance 
-e.g. Main: 1000.0 
+Select 1 or enter SHOWMYACCOUNTS.
+Lists all accounts owned by the signed-in customer and their current balances.
+Example: Main: 1000.00
+If there are no accounts, returns "You have no accounts."
+
+DEPOSIT
+Select 2 or enter DEPOSIT.
+Choose one of your accounts, enter the amount, review the details and confirm.
+If you have no accounts, an explanation is shown immediately.
+A successful deposit shows the amount added and the account's new balance.
+
+WITHDRAW
+Select 3 or enter WITHDRAW.
+Choose one of your accounts, enter the amount, review the details and confirm.
+If you have no accounts, an explanation is shown immediately.
+Insufficient funds are checked before confirmation and again when withdrawing.
+A declined withdrawal leaves the balance unchanged.
+A successful withdrawal shows the amount withdrawn and the new balance.
+
+PAY
+Select 4 or enter PAY on its own, then answer the prompts:
+1. Enter the recipient's username.
+2. Choose one of the recipient's accounts.
+3. Choose your account to pay from.
+4. Enter the amount.
+5. Review the recipient, both accounts and amount, then confirm.
+
+If you have no accounts to pay from, PAY stops before asking for recipient details.
+An unknown recipient or a recipient with no accounts returns an explanation.
+The recipient's account names are displayed without revealing their balances.
+Payments must go to another customer; use MOVE for your own accounts.
+Insufficient funds are checked before confirmation and again before payment.
+A successful payment shows the recipient, amount and your account's new balance.
+
+MOVE
+Select 5 or enter MOVE on its own to use the prompted flow:
+1. Choose your account to move money from.
+2. Enter the amount.
+3. Choose another of your accounts to receive the money.
+4. Review both accounts and the amount, then confirm.
+
+You must own at least two accounts.
+An empty sending account stops the operation immediately after selection.
+Insufficient funds stop the operation after entering the amount, before selecting
+a receiving account or asking for confirmation.
+The sending account is excluded from the receiving list; remaining choices are
+renumbered. Both accounts must belong to the signed-in customer.
+A successful move displays both accounts' new balances.
+A failed move leaves the balances unchanged.
+
+Direct MOVE command
+MOVE <amount> <from-account-name> <to-account-name>
+Example: MOVE 100 Main Savings
+This form executes immediately without the account-selection or confirmation prompts.
+Both account names must be single words and must match their stored spelling.
+Use the prompted flow for account names containing spaces.
+Invalid arguments return usage guidance or an explanation of the failure.
 
 NEWACCOUNT
-Select 6 from banking menu.
-Prompts for account type : 1 = Savings, 2 = Current, 0 = Cancel.
-Prompts user to input an account name, or 0 to cancel.
-
-Account names must contain 1-30 characters.
-Names must be unique within the customers account list (these are case-sensitive)
+Select 6 or enter NEWACCOUNT.
+Choose 1 for Savings, 2 for Current, or 0 to cancel.
+Enter an account name, or 0 to cancel.
+Surrounding spaces are removed from account names.
+Names must contain 1-30 characters and be unique within your account list.
+Account-name comparisons are case-sensitive.
 Multiple accounts of the same type are permitted.
-
-Creates an account with an initial balance of 0.00 and notifies the user of success.
-Invalid or duplicate names show an error and return user to the account type selection.
-Cancelling returns user to the banking menu.
+Invalid or duplicate names show an explanation and return to account-type selection.
+A successful creation shows the name and opening balance of 0.00.
+See the current account-creation storage limitation below.
 
 CLOSEACCOUNT
-Select 7 from the banking menu or enter CLOSEACCOUNT.
-Choose an account to close and confirm. If it has money, choose another owned
-account to receive the balance first. Selecting 0 or declining confirmation cancels.
+Select 7 or enter CLOSEACCOUNT.
+Choose one of your accounts to close.
+If its balance is zero, review the details and confirm closure.
+If money remains, choose another owned account to receive the entire balance,
+then review the details and confirm the move and closure together.
+The closing account is excluded from the receiving list.
+If no other account is available to receive the money, closure is refused.
+Selecting 0 at account selection or declining confirmation cancels the operation.
+If the balance changes before confirmation, closure is refused; start again.
+An empty account can close even if it is your last account.
+Reaching a zero balance during normal use does not automatically close an account.
+A failed move leaves the original account open with its original balance.
+Successful closure reports the closed account and, if money moved, the receiving
+account's new balance. The move and closure are saved together.
 
 HISTORY
-Select 8 from the banking menu or enter HISTORY.
-Shows the 50 most recent successful transactions, newest first, with dates.
-MOVE transactions are included and history is saved in JSON.
-Shows a message if no history exists.
+Select 8 or enter HISTORY.
+Shows the customer's 50 most recent transactions across all their accounts,
+newest first, with a date in dd/MM/yyyy format.
+If no history exists, returns "No transaction history found."
+Successful deposits, withdrawals, moves and payments are recorded.
+A payment adds a PAY entry for the sender and a RECEIVE entry for the recipient.
+Moving a balance before closing an account adds one MOVE entry.
+Failed or cancelled transactions do not add history.
+Closing an empty account does not add a money-movement entry.
+History for a closed account remains in the customer's history.
+Only the latest 50 entries are displayed; the full history is saved in JSON.
 
-Log out is option 9. Exit is option 10.
+Example entries:
+DEPOSIT Main 100.00                                 28/11/2026
+WITHDRAW Main 50.00                                 28/11/2026
+MOVE 100.00 Main Savings                            28/11/2026
+PAY Christy Savings from Main 100.00                28/11/2026
+RECEIVE Bhagy Main into Savings 100.00              28/11/2026
 
-MOVE <Amount> <From> <To>
-e.g. MOVE 100 Main Savings 
-Returns SUCCESS or FAIL
+LOG OUT AND EXIT
+Select 9 to log out and return to the welcome menu on the same connection.
+Select 10 to exit from the banking menu and close the client connection.
+Select 3 to exit from the welcome menu.
 
-PAY <Person/Company> <Ammount>
-e.g. PAY John 100
-Returns SUCCESS or FAIL
+STORAGE
+Customer IDs, usernames, password hashes, accounts, balances and transaction
+history are stored in NewBank_data.json in the server's working directory.
+The server loads this file at startup and creates demo data only if it is absent.
+Successful registration, deposits, withdrawals, payments, moves and account
+closures save the bank data.
+If saving fails, the operation reports a failure and the server attempts to
+restore the last saved data. If recovery also fails, further banking operations
+are disabled; Log out and Exit remain available.
+
