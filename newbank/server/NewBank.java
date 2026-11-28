@@ -600,8 +600,6 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			return transferError;
 		}
 
-		owner.addTransaction(new Transaction("MOVE " + amount.toPlainString()
-				+ " " + from.getAccountName() + " " + to.getAccountName(), LocalDate.now()));
 		if (!saveAfterChange()) {
 			return "Move declined. Unable to save bank data.";
 		}
@@ -638,6 +636,8 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 			from.deposit(amount);
 			return "Transfer declined. Destination account could not be credited.";
 		}
+		owner.addTransaction(new Transaction("MOVE from " + from.getAccountName()
+				+ " to " + to.getAccountName() + " " + amount.toPlainString(), LocalDate.now()));
 		return null;
 	}
 

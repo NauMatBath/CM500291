@@ -170,7 +170,7 @@ Only the latest 50 entries are displayed; the full history is saved in JSON.
 Example entries:
 DEPOSIT Main 100.00                                 28/11/2026
 WITHDRAW Main 50.00                                 28/11/2026
-MOVE 100.00 Main Savings                            28/11/2026
+MOVE from Main to Savings 100.00                   28/11/2026
 PAY Christy Savings from Main 100.00                28/11/2026
 RECEIVE Bhagy Main into Savings 100.00              28/11/2026
 
