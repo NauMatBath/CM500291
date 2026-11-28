@@ -8,6 +8,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.StringJoiner;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 // Holds all accounts belonging to one customer
 public class Customer {
@@ -112,5 +113,14 @@ public class Customer {
 			}
 		}
 		return null;
+	}
+
+	public BigDecimal getTotalBalance() {
+		BigDecimal total = BigDecimal.ZERO.setScale(2);
+
+		for (Account account : accounts) {
+			total = total.add(account.getBalance());
+		}
+		return total;
 	}
 }
