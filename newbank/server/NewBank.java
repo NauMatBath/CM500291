@@ -185,6 +185,9 @@ public class NewBank {
 			case "NEWACCOUNT":
 				return createAccount(customer, in, out);
 			case "7":
+			case "RENAMEACCOUNT":
+				return renameAccount(customer, in, out);
+			case "8":
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
 
@@ -232,6 +235,69 @@ public class NewBank {
 					continue;
 			}
 
+			String accountName = readAccountName(in, out);
+			if (accountName == null) {
+				return null;
+			}
+
+			// Checks to prevent duplicate account names for the same customer.
+			synchronized (this) {
+				Customer accountHolder = customers.get(customer.getKey());
+
+				if (accountHolder.findAccount(accountName) != null) {
+					out.println("You already have an account with that name. Choose a different name.");
+					continue;
+				}
+				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
+				if (!saveAfterChange()) {
+					return "Creation declined: unable to save bank data.";
+				}
+			}
+			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+		}
+	}
+
+	//prompts user for specific account and what they want to rename it to.
+	private String renameAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Rename an account");
+		out.println("Choose the account you would like to rename:");
+		Account account = selectAccount(customer, in, out);
+		if (account == null) {
+			return null;
+		}
+
+		while (true) {
+
+			String newAccountName = readAccountName(in, out);
+			if (newAccountName == null) {
+				return null;
+			}
+
+			// Checks to prevent duplicate account names for the same customer.
+			synchronized (this) {
+				Customer accountHolder = customers.get(customer.getKey());
+
+				if (!accountHolder.getAccounts().contains(account)) {
+					return "That account is no longer available";
+				}
+				if (accountHolder.findAccount(newAccountName) != null) {
+					out.println("You already have an account with that name. Choose a different name.");
+					continue;
+				}
+				if (!account.renameAccount(newAccountName)) {
+					return "Unable to rename account";
+				}
+				if (!saveAfterChange()) {
+					return "Rename declined: unable to save bank data.";
+				}
+			}
+			return "Account successfully renamed to: " + newAccountName;
+		}
+	}
+
+private String readAccountName(BufferedReader in, PrintWriter out) throws IOException {
+		while (true) {
 			out.println("Enter an account name, or 0 to cancel:");
 			String accountName = in.readLine();
 
@@ -247,28 +313,18 @@ public class NewBank {
 			}
 
 			if (accountName.equals("0")) {
-				return "Account creation cancelled.";
+				out.println("Transaction cancelled.");
+				return null;
 			}
 
 			if (accountName.length() > 30) {
 				out.println("Account name cannot exceed 30 characters.");
 				continue;
-			}
-
-			// Checks to prevent duplicate account names for the same customer.
-			synchronized (this) {
-				Customer accountHolder = customers.get(customer.getKey());
-
-				if (accountHolder.findAccount(accountName) != null) {
-					out.println("You already have an account with that name. Choose a different name.");
-					continue;
-				}
-
-				accountHolder.addAccount(new Account(accountName, 0.00, accountType));
-			}
-			return "Account successfully created: " + accountName + ". Opening balance: 0.00";
+            }
+			return accountName;
 		}
-	}
+}
+
 
 	private String closeAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		out.println();
