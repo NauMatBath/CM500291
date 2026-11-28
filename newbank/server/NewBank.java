@@ -235,28 +235,7 @@ public class NewBank {
 					continue;
 			}
 
-			out.println("Enter an account name, or 0 to cancel:");
-			String accountName = in.readLine();
-
-			if (accountName == null) {
-				return null;
-			}
-
-			accountName = accountName.trim();
-
-			if (accountName.isEmpty()) {
-				out.println("Account name cannot be empty.");
-				continue;
-			}
-
-			if (accountName.equals("0")) {
-				return "Account creation cancelled.";
-			}
-
-			if (accountName.length() > 30) {
-				out.println("Account name cannot exceed 30 characters.");
-				continue;
-			}
+			String accountName = readAccountName(in, out);
 
 			// Checks to prevent duplicate account names for the same customer.
 			synchronized (this) {
@@ -284,28 +263,7 @@ public class NewBank {
 
 		while (true) {
 
-			out.println("Enter a new account name, or 0 to cancel:");
-			String newAccountName = in.readLine();
-
-			if (newAccountName == null) {
-				return null;
-			}
-
-			newAccountName = newAccountName.trim();
-
-			if (newAccountName.isEmpty()) {
-				out.println("Account name cannot be empty.");
-				continue;
-			}
-
-			if (newAccountName.equals("0")) {
-				return "Account rename cancelled.";
-			}
-
-			if (newAccountName.length() > 30) {
-				out.println("Account name cannot exceed 30 characters.");
-				continue;
-			}
+			String newAccountName = readAccountName(in, out);
 
 			// Checks to prevent duplicate account names for the same customer.
 			synchronized (this) {
@@ -328,6 +286,34 @@ public class NewBank {
 			return "Account successfully renamed to: " + newAccountName;
 		}
 	}
+
+private String readAccountName(BufferedReader in, PrintWriter out) throws IOException {
+		while (true) {
+			out.println("Enter an account name, or 0 to cancel:");
+			String accountName = in.readLine();
+
+			if (accountName == null) {
+				return null;
+			}
+
+			accountName = accountName.trim();
+
+			if (accountName.isEmpty()) {
+				out.println("Account name cannot be empty.");
+				continue;
+			}
+
+			if (accountName.equals("0")) {
+				out.println("Transaction cancelled.");
+				return null;
+			}
+
+			if (accountName.length() > 30) {
+				out.println("Account name cannot exceed 30 characters.");
+            }
+			return accountName;
+		}
+}
 
 
 	private String closeAccount(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
