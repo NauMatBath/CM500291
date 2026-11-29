@@ -56,8 +56,9 @@ After logging in, use a number or the command shown beside it:
 7  - Transaction history             HISTORY
 8  - Rename account                  RENAMEACCOUNT
 9  - Close account                   CLOSEACCOUNT
-10 - Log out
-11 - Exit
+10 - Loans                           LOANS
+11 - Log out
+12 - Exit
 
 Banking commands are case-insensitive; surrounding command spaces are ignored.
 Except for the direct MOVE form, enter commands without arguments and answer
@@ -243,9 +244,26 @@ Closing your last empty account leaves no default until a new account is created
 Incoming PAY requests then return "Payment could not be completed." The next
 account you create automatically becomes the default.
 
+LOANS
+Select 10 (or enter LOANS) from the banking menu to open the Loans menu:
+1 - Browse the loan marketplace      SHOWLOANS
+2 - Take a loan                      TAKELOAN
+3 - Offer a loan                     OFFERLOAN
+4 - Withdraw my loan offer
+5 - My loans                         MYLOANS
+6 - Repay a loan                     REPAYLOAN
+0 - Back to main menu
+
+Loan options can be chosen by number or by the command shown beside them.
+The Loans menu is shown again after each option until 0 is entered.
+An invalid choice shows an error and the Loans menu again.
+The loan features are not implemented yet: each option currently returns
+"<feature> is not available yet." Request and response formats for each
+loan command will be added here as each feature is implemented.
+
 LOG OUT AND EXIT
-Select 10 to log out and return to the welcome menu on the same connection.
-Select 11 to exit from the banking menu and close the client connection.
+Select 11 to log out and return to the welcome menu on the same connection.
+Select 12 to exit from the banking menu and close the client connection.
 Select 3 to exit from the welcome menu.
 
 STORAGE
