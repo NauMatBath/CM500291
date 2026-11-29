@@ -148,7 +148,7 @@ public class NewBank {
 			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
-			if (!storageHealthy && !request.trim().equals("10") && !request.trim().equals("11")) {
+			if (!storageHealthy && !request.trim().equals("11") && !request.trim().equals("12")) {
 				return "FAIL";
 			}
 		}
@@ -200,8 +200,11 @@ public class NewBank {
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
 			case "10":
-				return "LOGOUT";
+			case "LOANS":
+				return loanMenu(customer, in, out);
 			case "11":
+				return "LOGOUT";
+			case "12":
 				return "EXIT";
 
 			default:
@@ -209,6 +212,82 @@ public class NewBank {
 		}
 	}
 	
+	// Loans submenu. Shows the loan options and keeps asking until the customer chooses 0 to go back.
+	private String loanMenu(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		while (true) {
+			out.println();
+			out.println("Loans");
+			out.println("1 - Browse the loan marketplace\n2 - Take a loan\n3 - Offer a loan\n4 - Withdraw my loan offer\n5 - My loans\n6 - Repay a loan\n0 - Back to main menu");
+			out.println();
+			out.println("Enter number:");
+
+			String choice = in.readLine();
+			if (choice == null || choice.trim().equals("0")) {
+				return null;
+			}
+
+			String result;
+			switch (choice.trim().toUpperCase(Locale.ROOT)) {
+				case "1":
+				case "SHOWLOANS":
+					result = showLoanMarketplace(customer);
+					break;
+				case "2":
+				case "TAKELOAN":
+					result = takeLoan(customer, in, out);
+					break;
+				case "3":
+				case "OFFERLOAN":
+					result = offerLoan(customer, in, out);
+					break;
+				case "4":
+					result = withdrawLoanOffer(customer, in, out);
+					break;
+				case "5":
+				case "MYLOANS":
+					result = showMyLoans(customer);
+					break;
+				case "6":
+				case "REPAYLOAN":
+					result = repayLoan(customer, in, out);
+					break;
+				default:
+					result = "Invalid choice. Enter a number from the list, or 0 to go back.";
+			}
+
+			if (result != null) {
+				out.println();
+				out.println(result);
+			}
+		}
+	}
+
+	// Placeholders for the loan features. Each loan ticket replaces its own method below.
+
+	private String showLoanMarketplace(CustomerID customer) {
+		return "Browsing the loan marketplace is not available yet.";
+	}
+
+	private String takeLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		return "Taking a loan is not available yet.";
+	}
+
+	private String offerLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		return "Offering a loan is not available yet.";
+	}
+
+	private String withdrawLoanOffer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		return "Withdrawing a loan offer is not available yet.";
+	}
+
+	private String showMyLoans(CustomerID customer) {
+		return "Viewing your loans is not available yet.";
+	}
+
+	private String repayLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+		return "Repaying a loan is not available yet.";
+	}
+
 	private synchronized String showMyAccounts(CustomerID customer) {
 		String accounts = customers.get(customer.getKey()).accountsToString();
 		return accounts.isEmpty() ? "You have no accounts." : accounts;
