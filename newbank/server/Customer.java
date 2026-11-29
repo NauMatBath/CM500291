@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 // Holds all accounts belonging to one customer
 public class Customer {
 	private ArrayList<Account> accounts;
+	private String defaultReceivingAccountId;
 	private final List<Transaction> transactions = new ArrayList<>();
 	private String username;
 	private String password;
@@ -86,7 +87,11 @@ public class Customer {
 	public String accountsToString() {
 		StringJoiner accountList = new StringJoiner("\n");
 		for (Account account : accounts) {
-			accountList.add(account.toString());
+			String description = account.toString();
+			if (account.getAccountId().equals(defaultReceivingAccountId)) {
+				description += " (default receiving account)";
+			}
+			accountList.add(description);
 		}
 		return accountList.toString();
 	}
@@ -94,13 +99,43 @@ public class Customer {
 	public void addAccount(Account account) {
 		// Check that the account name is not already used by this customer.
 		accounts.add(account);		
+		if (defaultReceivingAccountId == null) {
+			defaultReceivingAccountId = account.getAccountId();
+		}
 	}
 
 	public boolean removeAccount(Account account) {
 		if (account == null || account.getBalance().signum() != 0) {
 			return false;
 		}
-		return accounts.remove(account);
+		if (!accounts.remove(account)) {
+			return false;
+		}
+		if (account.getAccountId().equals(defaultReceivingAccountId)) {
+			defaultReceivingAccountId = accounts.isEmpty() ? null : accounts.get(0).getAccountId();
+		}
+		return true;
+	}
+
+	String getDefaultReceivingAccountId() {
+		return defaultReceivingAccountId;
+	}
+
+	Account getDefaultReceivingAccount() {
+		for (Account account : accounts) {
+			if (account.getAccountId().equals(defaultReceivingAccountId)) {
+				return account;
+			}
+		}
+		return null;
+	}
+
+	boolean setDefaultReceivingAccount(Account account) {
+		if (account == null || !accounts.contains(account)) {
+			return false;
+		}
+		defaultReceivingAccountId = account.getAccountId();
+		return true;
 	}
 
 	List<Account> getAccounts() {
@@ -109,6 +144,10 @@ public class Customer {
 
 	void addTransaction(Transaction transaction) {
 		transactions.add(transaction);
+	}
+
+	void restoreTransactionCount(int previousCount) {
+		transactions.subList(previousCount, transactions.size()).clear();
 	}
 
 	List<Transaction> getTransactions() {

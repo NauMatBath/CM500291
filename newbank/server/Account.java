@@ -66,6 +66,11 @@ public class Account {
 		return balance;
 	}
 
+	// Restore the original balance if a payment cannot finish.
+	void restoreBalance(BigDecimal previousBalance) {
+		balance = previousBalance;
+	}
+
 	public boolean deposit(BigDecimal amount) {
 		if (!isPositiveMoney(amount)) {
 			return false;
