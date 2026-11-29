@@ -90,6 +90,28 @@ final class BankStorage {
                     customer.addAccount(account);
                 }
 
+                // Older files use the first account until an explicit default is saved.
+                if (item.containsKey("defaultReceivingAccountId")) {
+                    Object defaultValue = item.get("defaultReceivingAccountId");
+                    if (defaultValue == null) {
+                        if (!customer.getAccounts().isEmpty()) {
+                            throw new IllegalArgumentException("Missing default receiving account");
+                        }
+                    } else {
+                        String defaultId = string(defaultValue, "defaultReceivingAccountId");
+                        Account defaultAccount = null;
+                        for (Account account : customer.getAccounts()) {
+                            if (account.getAccountId().equals(defaultId)) {
+                                defaultAccount = account;
+                                break;
+                            }
+                        }
+                        if (!customer.setDefaultReceivingAccount(defaultAccount)) {
+                            throw new IllegalArgumentException("Invalid default receiving account");
+                        }
+                    }
+                }
+
                 // Older files have no history, so their customers start with an empty list.
                 if (item.containsKey("transactions")) {
                     for (Object transactionValue : array(item.get("transactions"), "transactions")) {
@@ -130,6 +152,12 @@ final class BankStorage {
             quoted(out, c.getUsername());
             out.append(",\n      \"passwordHash\": ");
             quoted(out, c.getPasswordHash());
+            out.append(",\n      \"defaultReceivingAccountId\": ");
+            if (c.getDefaultReceivingAccountId() == null) {
+                out.append("null");
+            } else {
+                quoted(out, c.getDefaultReceivingAccountId());
+            }
             out.append(",\n      \"accounts\": [\n");
             boolean firstAccount = true;
 

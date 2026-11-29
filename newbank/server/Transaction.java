@@ -26,6 +26,14 @@ final class Transaction {
 
     @Override
     public String toString() {
-        return String.format("%-50s %s", command, date.format(DISPLAY_DATE));
+        String description = command;
+        if (command.startsWith("PAY ") || command.startsWith("RECEIVE ")) {
+            description = command.startsWith("PAY ") ? "PAY" : "RECEIVE";
+            String amount = command.substring(command.lastIndexOf(' ') + 1);
+            if (amount.matches("[0-9]+(\\.[0-9]{1,2})?")) {
+                description += " " + amount;
+            }
+        }
+        return String.format("%-50s %s", description, date.format(DISPLAY_DATE));
     }
 }
