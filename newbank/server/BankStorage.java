@@ -73,7 +73,9 @@ final class BankStorage {
                 if (!usernames.add(username)) {
                     throw new IllegalArgumentException("Duplicate username: " + username);
                 }
-                Customer customer = new Customer(id, username, passwordHash);
+                Object activeLoanValue = item.get("activeLoanId");
+                String activeLoanId = activeLoanValue == null ? null : string(activeLoanValue, "activeLoanId");
+                Customer customer = new Customer(id, username, passwordHash, activeLoanId);
                 Set<String> names = new HashSet<>();
                 for (Object accountValue : array(item.get("accounts"), "accounts")) {
                     Map<String, Object> accountJson = object(accountValue, "account");
@@ -157,6 +159,12 @@ final class BankStorage {
                 out.append("null");
             } else {
                 quoted(out, c.getDefaultReceivingAccountId());
+            }
+            out.append(",\n      \"activeLoanId\": ");
+            if (c.getActiveLoanId() == null) {
+                out.append("null");
+            } else {
+                quoted(out, c.getActiveLoanId());
             }
             out.append(",\n      \"accounts\": [\n");
             boolean firstAccount = true;

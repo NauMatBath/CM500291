@@ -134,6 +134,18 @@ public class NewBank {
 		return new CustomerID(customer.getCustomerId());
 	}
 
+	public synchronized boolean isEligibleForLoan(CustomerID customerId, BigDecimal loanAmount) {
+		if (!storageHealthy || customerId == null || loanAmount == null
+				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 2) {
+			return false;
+		}
+		Customer customer = customers.get(customerId.getKey());
+		// compareTo() returns -1 if the loan is smaller, 0 if equal, and 1 if greater.
+		// <= 0 allows borrowing up to and including the customer's total balance.
+		return customer != null && !customer.hasActiveLoan()
+				&& loanAmount.compareTo(customer.getTotalBalance()) <= 0;
+	}
+
 
 	public static boolean isValidAmount(String amount) {
 		return amount != null

@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 public class Customer {
 	private ArrayList<Account> accounts;
 	private String defaultReceivingAccountId;
+	private String activeLoanId;
 	private final List<Transaction> transactions = new ArrayList<>();
 	private String username;
 	private String password;
@@ -28,15 +29,21 @@ public class Customer {
 
 	// Used when restoring an existing customer from JSON.
 	Customer(String customerId, String username, String passwordHash) {
+		this(customerId, username, passwordHash, null);
+	}
+
+	Customer(String customerId, String username, String passwordHash, String activeLoanId) {
     	if (customerId == null || customerId.isBlank()
         || username == null || username.isBlank()
-        || passwordHash == null || passwordHash.isBlank()) {
+        || passwordHash == null || passwordHash.isBlank()
+        || (activeLoanId != null && activeLoanId.isBlank())) {
         	throw new IllegalArgumentException("Invalid customer data");
     	}
 
     	this.customerID = customerId;
     	this.username = username;
     	this.password = passwordHash;
+		this.activeLoanId = activeLoanId;
     	this.accounts = new ArrayList<>();
 	}
 
@@ -161,6 +168,32 @@ public class Customer {
 			}
 		}
 		return null;
+	}
+
+	public String getActiveLoanId() {
+		return activeLoanId;
+	}
+
+	public boolean hasActiveLoan() {
+		return activeLoanId != null;
+	}
+
+	// acceptLoan() records the accepted loan while holding the bank lock.
+	public boolean setActiveLoan(Loan loan) {
+		if (loan == null || hasActiveLoan() || !customerID.equals(loan.getBorrowerId())) {
+			return false;
+		}
+		activeLoanId = loan.getLoanId();
+		return true;
+	}
+
+	// Clear the marker only after this loan has been fully repaid.
+	public boolean clearActiveLoan(String loanId) {
+		if (activeLoanId == null || !activeLoanId.equals(loanId)) {
+			return false;
+		}
+		activeLoanId = null;
+		return true;
 	}
 
 	public BigDecimal getTotalBalance() {

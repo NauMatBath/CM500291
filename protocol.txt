@@ -257,9 +257,24 @@ Select 10 (or enter LOANS) from the banking menu to open the Loans menu:
 Loan options can be chosen by number or by the command shown beside them.
 The Loans menu is shown again after each option until 0 is entered.
 An invalid choice shows an error and the Loans menu again.
-The loan features are not implemented yet: each option currently returns
+The client-facing loan operations are not implemented yet: each option currently returns
 "<feature> is not available yet." Request and response formats for each
 loan command will be added here as each feature is implemented.
+
+Loan eligibility helper
+NewBank.isEligibleForLoan(customerId, loanAmount) returns a boolean for the future
+acceptLoan() implementation. It checks that the customer exists, has no active
+borrowed loan and requests a positive amount with no fractions smaller than a penny.
+The principal must be at most 1x the combined balance of all the customer's accounts.
+The fixed repayment charge is not included in this comparison: a customer with
+300.00 can borrow 300.00 even if the agreed total repayment is 330.00.
+The check does not change balances, accept a loan or reserve eligibility.
+acceptLoan() must check eligibility and call customer.setActiveLoan(loan) within
+the same synchronized bank operation, alongside its transfer and save logic.
+Repayment code must call customer.clearActiveLoan(loanId) only after full repayment
+and save the change. A customer can lend to others without marking a borrowed loan.
+The active loan ID is saved in JSON; older files without it mean no active loan.
+Full loan records, offers and repayment calculations still need their own implementation.
 
 LOG OUT AND EXIT
 Select 11 to log out and return to the welcome menu on the same connection.
@@ -280,7 +295,7 @@ are disabled; Log out and Exit remain available. PAY additionally restores its
 original balances and history in memory if payment completion fails.
 
 The file uses version 1 and a customers array. Each customer stores customerId,
-username, passwordHash, defaultReceivingAccountId, accounts and transactions.
+username, passwordHash, defaultReceivingAccountId, activeLoanId, accounts and transactions.
 Each account stores accountId, accountName, accountType (CURRENT or SAVINGS)
 and balance as a string with two decimal places.
 Each transaction stores command and an ISO date (yyyy-MM-dd).
