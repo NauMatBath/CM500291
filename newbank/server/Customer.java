@@ -65,6 +65,23 @@ public class Customer {
 		return username;
 	}
 
+    boolean changeUsername(String newUsername) {
+        if (newUsername == null || newUsername.isBlank() || newUsername.length() < 4) {
+            return false;
+        }
+        username = newUsername;
+        return true;
+    }
+
+    boolean changePassword(String currentPassword, String newPassword) {
+        if (currentPassword == null || newPassword == null || newPassword.isBlank() || newPassword.length() < 4 || !checkPassword(currentPassword)) {
+            return false;
+        }
+        password = hash(newPassword);
+        return true;
+    }
+
+
 	public boolean checkPassword(String input) 
 	{
 		return password.equals(hash(input));
