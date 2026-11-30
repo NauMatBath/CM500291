@@ -136,7 +136,7 @@ public class NewBank {
 
 	public synchronized boolean isEligibleForLoan(CustomerID customerId, BigDecimal loanAmount) {
 		if (!storageHealthy || customerId == null || loanAmount == null
-				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 2) {
+				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 0) {
 			return false;
 		}
 		Customer customer = customers.get(customerId.getKey());
@@ -144,6 +144,18 @@ public class NewBank {
 		// <= 0 allows borrowing up to and including the customer's total balance.
 		return customer != null && !customer.hasActiveLoan()
 				&& loanAmount.compareTo(customer.getTotalBalance()) <= 0;
+	}
+
+	// Checks whether the customer can fund a loan from the selected account.
+	// This check does not reserve or transfer any money.
+	public synchronized boolean canOfferLoan(CustomerID customerId, Account account, BigDecimal loanAmount) {
+		if (!storageHealthy || customerId == null || account == null || loanAmount == null
+				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 0) {
+			return false;
+		}
+		Customer customer = customers.get(customerId.getKey());
+		return customer != null && customer.getAccounts().contains(account)
+				&& loanAmount.compareTo(account.getBalance()) <= 0;
 	}
 
 

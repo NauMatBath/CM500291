@@ -264,7 +264,8 @@ loan command will be added here as each feature is implemented.
 Loan eligibility helper
 NewBank.isEligibleForLoan(customerId, loanAmount) returns a boolean for the future
 acceptLoan() implementation. It checks that the customer exists, has no active
-borrowed loan and requests a positive amount with no fractions smaller than a penny.
+borrowed loan and requests a positive amount in whole pounds.
+Values such as 100 and 100.00 are accepted; 100.50 is rejected.
 The principal must be at most 1x the combined balance of all the customer's accounts.
 The fixed repayment charge is not included in this comparison: a customer with
 300.00 can borrow 300.00 even if the agreed total repayment is 330.00.
@@ -275,6 +276,17 @@ Repayment code must call customer.clearActiveLoan(loanId) only after full repaym
 and save the change. A customer can lend to others without marking a borrowed loan.
 The active loan ID is saved in JSON; older files without it mean no active loan.
 Full loan records, offers and repayment calculations still need their own implementation.
+
+Loan offer eligibility helper
+NewBank.canOfferLoan(customerId, account, loanAmount) returns true when the customer
+exists, owns the selected account and requests a positive amount in whole pounds
+that the selected account can fully fund. Values such as 100 and 100.00 are
+accepted; 100.50 is rejected. Both eligibility helpers return false if bank storage
+is disabled.
+This check does not change balances, reserve money or create an offer. It does not
+check repayment percentages or restrict customers who have an active borrowed loan.
+The code that funds the loan must check again within the same synchronized bank
+operation as the transfer, because the account balance may change after this check.
 
 LOG OUT AND EXIT
 Select 11 to log out and return to the welcome menu on the same connection.
