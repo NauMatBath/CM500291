@@ -21,6 +21,8 @@ public class Customer {
 	private final String customerID;
 	private static final int MAX_LOGIN_ATTEMPTS = 3;
 	private int failedLoginAttempts;
+	private String reservedAccountID;
+	private final List<Loan> loanOffers = new ArrayList<>();
 	
 	public Customer(String username, String password) 
 	{
@@ -216,6 +218,9 @@ public class Customer {
 		BigDecimal total = BigDecimal.ZERO.setScale(2);
 
 		for (Account account : accounts) {
+			if (account == reserved) {
+				continue;
+			}
 			total = total.add(account.getBalance());
 		}
 		return total;

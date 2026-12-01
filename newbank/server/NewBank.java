@@ -446,7 +446,11 @@ public class NewBank {
 	}
 
 	private String offerLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Offering a loan is not available yet.";
+		if (!canOfferLoan) {
+			return "You are not able to offer a loan. Please try again later.";
+		}
+
+
 	}
 
 	private String withdrawLoanOffer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
