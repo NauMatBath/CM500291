@@ -178,7 +178,6 @@ public class Customer {
 		return activeLoanId != null;
 	}
 
-	// acceptLoan() records the accepted loan while holding the bank lock.
 	public boolean setActiveLoan(Loan loan) {
 		if (loan == null || hasActiveLoan() || !customerID.equals(loan.getBorrowerId())) {
 			return false;
