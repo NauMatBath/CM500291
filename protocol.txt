@@ -266,9 +266,10 @@ NewBank.isEligibleForLoan(customerId, loanAmount) returns a boolean for the futu
 acceptLoan() implementation. It checks that the customer exists, has no active
 borrowed loan and requests a positive amount in whole pounds.
 Values such as 100 and 100.00 are accepted; 100.50 is rejected.
-The principal must be at most 1x the combined balance of all the customer's accounts.
+The principal must be at most 2x the current combined balance of all the customer's
+accounts, checked before the loan is received.
 The fixed repayment charge is not included in this comparison: a customer with
-300.00 can borrow 300.00 even if the agreed total repayment is 330.00.
+300.00 can borrow 600.00 even if the agreed total repayment is 660.00.
 The check does not change balances, accept a loan or reserve eligibility.
 acceptLoan() must check eligibility and call customer.setActiveLoan(loan) within
 the same synchronized bank operation, alongside its transfer and save logic.
@@ -280,9 +281,12 @@ Full loan records, offers and repayment calculations still need their own implem
 Loan offer eligibility helper
 NewBank.canOfferLoan(customerId, account, loanAmount) returns true when the customer
 exists, owns the selected account and requests a positive amount in whole pounds
-that the selected account can fully fund. Values such as 100 and 100.00 are
-accepted; 100.50 is rejected. Both eligibility helpers return false if bank storage
-is disabled.
+that the selected account can fully fund while leaving at least 10% of the loan
+principal in that account after lending. For example, offering 100.00 requires
+at least 110.00 in the selected account, leaving 10.00 after the loan is funded.
+Money in other accounts does not count towards this remaining balance.
+Values such as 100 and 100.00 are accepted; 100.50 is rejected. Both eligibility
+helpers return false if bank storage is disabled.
 This check does not change balances, reserve money or create an offer. It does not
 check repayment percentages or restrict customers who have an active borrowed loan.
 The code that funds the loan must check again within the same synchronized bank
