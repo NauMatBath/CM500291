@@ -148,8 +148,8 @@ public class NewBank {
 			if (request == null || customer == null || !customers.containsKey(customer.getKey())) {
 				return "FAIL";
 			}
-			if (!storageHealthy && !request.trim().equals("11") && !request.trim().equals("12")) {
-				return "FAIL";
+			if (!storageHealthy && !request.trim().equals("12") && !request.trim().equals("13")) {
+    			return "FAIL";
 			}
 		}
 
@@ -199,18 +199,160 @@ public class NewBank {
 			case "9":
 			case "CLOSEACCOUNT":
 				return closeAccount(customer, in, out);
-			case "10":
-			case "LOANS":
-				return loanMenu(customer, in, out);
-			case "11":
-				return "LOGOUT";
-			case "12":
-				return "EXIT";
-
+            case "10":
+            case "LOANS":
+                return loanMenu(customer, in, out);
+            case "11":
+            case "EDITDETAILS":
+                return editUserDetails(customer, in, out);
+            case "12":
+                return "LOGOUT";
+            case "13":
+                return "EXIT";
 			default:
 				return "FAIL";
 		}
 	}
+	
+    private String editUserDetails(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+        while (true) {
+            out.println();
+            out.println("Edit User Details");
+            out.println("1 - Change Username\n2 - Change Password\n0 - Back to main menu");
+            out.println("Enter number:");
+
+            String choice = in.readLine();
+            if (choice == null || choice.trim().equals("0")) {
+                return null;
+            }
+
+            String result;
+            switch (choice.trim().toUpperCase(Locale.ROOT)) {
+                case "1":
+                case "CHANGEUSERNAME":
+                    result = changeUsername(customer, in, out);
+                    break;
+                case "2":
+                case "CHANGEPASSWORD":
+                    result = changePassword(customer, in, out);
+                    break;
+                default:
+                    result = "Invalid choice. Choose 1, 2 or 0.";
+            }
+
+            if (result != null) {
+                out.println();
+                out.println(result);
+            }
+        }
+    }
+
+
+    // Feature 020: Confirm a new username and check that it is unique.
+    private String changeUsername(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+        out.println("Enter a new username (at least 4 characters, or 0 to cancel):");
+        String newUsername = in.readLine();
+
+        if (newUsername == null) {
+            return null;
+        }
+        if (newUsername.equals("0")) {
+            return "Username change cancelled.";
+        }
+        if (newUsername.isBlank() || newUsername.length() < 4) {
+            return "Username must contain at least 4 characters.";
+        }
+
+        out.println("Re-enter the new username to confirm:");
+        String confirmation = in.readLine();
+
+        if (confirmation == null) {
+            return null;
+        }
+        if (!newUsername.equals(confirmation)) {
+            return "Usernames do not match. No changes made.";
+        }
+
+        synchronized (this) {
+            if (!storageHealthy) {
+                return "Username change failed: storage unavailable.";
+            }
+
+            Customer owner = customers.get(customer.getKey());
+            if (owner == null) {
+                return "Username change failed: customer not found.";
+            }
+            if (newUsername.equals(owner.getUsername())) {
+                return "That is already your username.";
+            }
+            if (findCustomerByUsername(newUsername) != null) {
+                return "Username already taken. No changes made.";
+            }
+            if (!owner.changeUsername(newUsername)) {
+                return "Invalid username. No changes made.";
+            }
+            if (!saveAfterChange()) {
+                return "Username change failed: unable to save bank data.";
+            }
+
+            return "Username changed successfully.";
+        }
+    }
+
+    // Feature 019: Verify the current password and confirm the replacement.
+    private String changePassword(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
+        out.println("Enter your current password (or 0 to cancel):");
+        String currentPassword = in.readLine();
+
+        if (currentPassword == null) {
+            return null;
+        }
+        if (currentPassword.equals("0")) {
+            return "Password change cancelled.";
+        }
+
+        out.println("Enter a new password (at least 4 characters):");
+        String newPassword = in.readLine();
+
+        if (newPassword == null) {
+            return null;
+        }
+        if (newPassword.isBlank() || newPassword.length() < 4) {
+            return "New password must contain at least 4 characters.";
+        }
+
+        out.println("Re-enter the new password to confirm:");
+        String confirmation = in.readLine();
+
+        if (confirmation == null) {
+            return null;
+        }
+        if (!newPassword.equals(confirmation)) {
+            return "Passwords do not match. No changes made.";
+        }
+        if (newPassword.equals(currentPassword)) {
+            return "New password must be different from the current password.";
+        }
+
+        synchronized (this) {
+            if (!storageHealthy) {
+                return "Password change failed: storage unavailable.";
+            }
+
+            Customer owner = customers.get(customer.getKey());
+            if (owner == null) {
+                return "Password change failed: customer not found.";
+            }
+            if (!owner.changePassword(currentPassword, newPassword)) {
+                return "Current password incorrect. No changes made.";
+            }
+            if (!saveAfterChange()) {
+                return "Password change failed: unable to save bank data.";
+            }
+
+            return "Password changed successfully.";
+        }
+    }
 	
 	// Loans submenu. Shows the loan options and keeps asking until the customer chooses 0 to go back.
 	private String loanMenu(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
