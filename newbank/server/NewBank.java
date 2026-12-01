@@ -134,6 +134,37 @@ public class NewBank {
 		return new CustomerID(customer.getCustomerId());
 	}
 
+	public synchronized boolean isEligibleForLoan(CustomerID customerId, BigDecimal loanAmount) {
+		if (!storageHealthy || customerId == null || loanAmount == null
+				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 0) {
+			return false;
+		}
+		Customer customer = customers.get(customerId.getKey());
+		if (customer == null || customer.hasActiveLoan()) {
+			return false;
+		}
+		BigDecimal borrowingLimit = customer.getTotalBalance().multiply(BigDecimal.valueOf(2));
+		// compareTo() returns -1 if the loan is smaller, 0 if equal, and 1 if greater.
+		// <= 0 allows borrowing up to and including twice the customer's total balance.
+		return loanAmount.compareTo(borrowingLimit) <= 0;
+	}
+
+	// Checks whether the lender can fund a loan and keep 10% of its value in the selected account.
+	// This check does not reserve or transfer any money.
+	public synchronized boolean canOfferLoan(CustomerID customerId, Account account, BigDecimal loanAmount) {
+		if (!storageHealthy || customerId == null || account == null || loanAmount == null
+				|| loanAmount.signum() <= 0 || loanAmount.stripTrailingZeros().scale() > 0) {
+			return false;
+		}
+		Customer customer = customers.get(customerId.getKey());
+		if (customer == null || !customer.getAccounts().contains(account)) {
+			return false;
+		}
+		BigDecimal remainingBalance = account.getBalance().subtract(loanAmount);
+		BigDecimal minimumRemainingBalance = loanAmount.multiply(new BigDecimal("0.10"));
+		return remainingBalance.compareTo(minimumRemainingBalance) >= 0;
+	}
+
 
 	public static boolean isValidAmount(String amount) {
 		return amount != null
