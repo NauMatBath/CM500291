@@ -113,6 +113,9 @@ public class Customer {
 	public String accountsToString() {
 		StringJoiner accountList = new StringJoiner("\n");
 		for (Account account : accounts) {
+			if (isReserved(account)) {
+				continue;
+			}
 			String description = account.toString();
 			if (account.getAccountId().equals(defaultReceivingAccountId)) {
 				description += " (default receiving account)";
@@ -138,7 +141,8 @@ public class Customer {
 			return false;
 		}
 		if (account.getAccountId().equals(defaultReceivingAccountId)) {
-			defaultReceivingAccountId = accounts.isEmpty() ? null : accounts.get(0).getAccountId();
+			List<Account> visible = getAccounts();
+			defaultReceivingAccountId = visible.isEmpty() ? null : visible.get(0).getAccountId();
 		}
 		return true;
 	}
@@ -165,7 +169,13 @@ public class Customer {
 	}
 
 	List<Account> getAccounts() {
-		return new ArrayList<>(accounts);
+		List<Account> visible = new ArrayList<>();
+		for (Account account: accounts) {
+			if(!isReserved(account)) {
+				visible.add(account);
+			}
+		}
+		return visible;
 	}
 
 	void addTransaction(Transaction transaction) {
@@ -182,6 +192,9 @@ public class Customer {
 
 	public Account findAccount(String accountName) {
 		for (Account account : accounts) {
+			if (isReserved(account)) {
+				continue;
+			}
 			if (account.getAccountName().equals(accountName)) {
 				return account;
 			}
@@ -214,11 +227,92 @@ public class Customer {
 		return true;
 	}
 
+	//checks if the account is a reserved account
+	boolean isReserved(Account account) {
+		return account != null && account.getAccountId().equals(reservedAccountID);
+	}
+
+	//Finds the reserved account in the list of accounts
+	Account getReservedAccount() {
+		for (Account account : accounts) {
+			if (isReserved(account)) {
+				return account;
+			}
+		}
+		return null;
+	}
+
+	//Creates a reserved account if there is not one yet
+	Account createReservedAccount() {
+		Account reserved = getReservedAccount();
+
+		if (reserved == null) {
+			reserved = new Account("Reserved" + customerID,
+					0.00, Account.AccountType.SAVINGS);
+			accounts.add(reserved);
+			reservedAccountID = reserved.getAccountId();
+		}
+		return reserved;
+	}
+
+	//returns every account including the reserved one.
+	List<Account> getAllAccounts() {
+		return new ArrayList<>(accounts);
+	}
+
+	void addLoanOffer(Loan offer) {
+		loanOffers.add(offer);
+	}
+
+	List<Loan> getLoanOffers() {
+		return new ArrayList<>(loanOffers);
+	}
+
+	//looks up every loan offer
+	Loan findLoanOffer(String loanId) {
+		for (Loan offer : loanOffers) {
+			if (offer.getLoanId().equals(loanId)) {
+				return offer;
+			}
+		}
+		return null;
+	}
+
+	//removes an open offer with that loanId
+	boolean removeLoanOffer(String loanId) {
+		return loanOffers.removeIf(offer -> offer.getLoanId().equals(loanId));
+	}
+
+	boolean restoreReservedAccountId(String accountId) {
+		for (Account account : accounts) {
+			if (account.getAccountId().equals(accountId)) {
+				reservedAccountID = accountId;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	String getReservedAccountId() {
+		return reservedAccountID;
+	}
+
+	boolean reservedFundsOfferMatch() {
+		BigDecimal offered = BigDecimal.ZERO.setScale(2);
+		for (Loan offer : loanOffers) {
+			offered = offered.add(offer.getPrincipal());
+		}
+		Account reserved = getReservedAccount();
+
+		BigDecimal held = reserved == null ? BigDecimal.ZERO.setScale(2) : reserved.getBalance();
+		return held.compareTo(offered) == 0;
+	}
+
 	public BigDecimal getTotalBalance() {
 		BigDecimal total = BigDecimal.ZERO.setScale(2);
 
 		for (Account account : accounts) {
-			if (account == reserved) {
+			if (isReserved(account)) {
 				continue;
 			}
 			total = total.add(account.getBalance());

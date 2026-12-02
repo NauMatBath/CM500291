@@ -74,6 +74,14 @@ public class Loan {
 		return principal.multiply(percentage).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 	}
 
+	@Override
+	public String toString() {
+		if (principal == null) {
+			return "Loan " + loanId;
+		}
+		return principal.toPlainString() + ", Borrower repays " + totalRepay.toPlainString();
+	}
+
 	public boolean isAccepted() {
 		return borrowerId != null;
 	}
