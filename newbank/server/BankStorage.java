@@ -63,6 +63,7 @@ final class BankStorage {
             Map<String, Customer> loaded = new HashMap<>();
             Set<String> usernames = new HashSet<>();
             Set<String> accountIds = new HashSet<>();
+            Set<String> offerIds = new HashSet<>();
 
             for (Object entry : array(root.get("customers"), "customers")) {
                 Map<String, Object> item = object(entry, "customer");
@@ -90,6 +91,13 @@ final class BankStorage {
 
                     Account account = new Account(accountId, accountName, new BigDecimal(balanceText), Account.AccountType.valueOf(type));
                     customer.addAccount(account);
+                }
+
+                //Restore the reserved account BEFORE the default account checks and hides it
+                Object reservedValue = item.get("reservedAccountId");
+                if (reservedValue != null
+                        && !customer.restoreReservedAccountId(string(reservedValue, "reservedAccountId"))) {
+                    throw new IllegalArgumentException("Invalid reserved account for " + username);
                 }
 
                 // Older files use the first account until an explicit default is saved.
@@ -122,6 +130,30 @@ final class BankStorage {
                         LocalDate date = LocalDate.parse(string(transactionJson.get("date"), "date"));
                         customer.addTransaction(new Transaction(command, date));
                     }
+                }
+
+                // Older files have no loan offers, so their customers start with none.
+                if (item.containsKey("loanOffers")) {
+                    for (Object offerValue : array(item.get("loanOffers"), "loanOffers")) {
+                        Map<String, Object> o = object(offerValue, "loanOffer");
+
+                Loan offer = new Loan(
+                        string(o.get("offerId"), "offerId"),
+                        customer.getCustomerId(),
+                        string(o.get("accountId"), "accountId"),
+                        new BigDecimal(string(o.get("principal"), "principal")),
+                        new BigDecimal(string(o.get("percentage"), "percentage")),
+                        new BigDecimal(string(o.get("totalRepay"), "totalRepay")),
+                        LocalDate.parse(string(o.get("date"), "date")));
+                if (!offerIds.add(offer.getLoanId())) {
+                    throw new IllegalArgumentException("Duplicate loan offer ID: " + offer.getLoanId());
+                }
+                customer.addLoanOffer(offer);
+            }
+        }
+                //the reserved account must hold exactly the amount of the open offers principal
+                if (!customer.reservedFundsOfferMatch()) {
+                    throw new IllegalArgumentException("Reserved funds do not match loan offers for " + username);
                 }
 
                 if (loaded.putIfAbsent(customer.getCustomerId(), customer) != null) {
@@ -166,10 +198,16 @@ final class BankStorage {
             } else {
                 quoted(out, c.getActiveLoanId());
             }
+            out.append(",\n      \"reservedAccountId\": ");
+            if (c.getReservedAccountId() == null) {
+                out.append("null");
+            } else {
+                quoted(out, c.getReservedAccountId());
+            }
             out.append(",\n      \"accounts\": [\n");
             boolean firstAccount = true;
 
-            for (Account a : c.getAccounts()) {
+            for (Account a : c.getAllAccounts()) {
                 if (!firstAccount) {
                     out.append(",\n");
                 }
@@ -195,6 +233,27 @@ final class BankStorage {
                 quoted(out, transaction.getCommand());
                 out.append(", \"date\": ");
                 quoted(out, transaction.getDate().toString());
+                out.append("}");
+            }
+            out.append("\n      ],\n    \"loanOffers\": [");
+            boolean firstOffer = true;
+            for(Loan offer : c.getLoanOffers()) {
+                if (!firstOffer) {
+                    out.append(",");
+                }
+                firstOffer = false;
+                out.append("\n        {\"offerId\": ");
+                quoted(out, offer.getLoanId());
+                out.append(", \"accountId\": ");
+                quoted(out, offer.getIncomingAccountId());
+                out.append(", \"principal\": ");
+                quoted(out, offer.getPrincipal().toPlainString());
+                out.append(", \"percentage\": ");
+                quoted(out, offer.getPercentage().toPlainString());
+                out.append(", \"totalRepay\": ");
+                quoted(out, offer.getTotalRepay().toPlainString());
+                out.append(", \"date\": ");
+                quoted(out, offer.getStartDate().toString());
                 out.append("}");
             }
             out.append("\n      ]\n    }");
