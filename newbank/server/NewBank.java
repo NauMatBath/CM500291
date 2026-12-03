@@ -442,7 +442,37 @@ public class NewBank {
 	}
 
 	private String takeLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Taking a loan is not available yet.";
+		out.println("Enter the amount you would like to borrow in whole pounds, or press 0 to cancel:");
+		
+		String input = in.readLine();
+		if (input == null || input.trim().equals("") || input.trim().equals("0")) {
+			return "Loan request cancelled.";
+		}
+
+		BigDecimal amount;
+		try {
+			amount = new BigDecimal(input.trim());
+		} catch (NumberFormatException e) {
+			return "Invalid amount. Please enter a positive whole number.";
+		}
+		if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {
+			return "Invalid amount. Please enter a positive whole number.";
+		}
+
+		if (!isEligibleForLoan(customer,amount)) {
+			return "You are not eligible to borrow that amount. You can borrow up to twice your total balance, and you cannot have any active loans.";
+		}
+		// Final repayment calculation not yet implemented - waiting on F026
+		// BigDecimal unroundedInterest = amount.multiply(interestRate).movePointLeft(2);
+		// BigDecimal finalRepayable = amount.add(unroundedInterest).setScale(2, RoundingMode.HALF_UP);
+		// BigDecimal interestCharged = finalRepayable.subtract(amount);
+		
+		return "Success";
+
+
+		// Can the customer proceed with the amount requested?
+		// Is the input a valid loan amount (positive whole number or exactly two decimal places)?
+		// Is the customer eligible to borrow that amount (up to twice their total balance, and no active loans)?
 	}
 
 	private String offerLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
