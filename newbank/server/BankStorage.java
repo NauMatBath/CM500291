@@ -34,11 +34,11 @@ final class BankStorage {
 
             try {
                 Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } 
+            }
             catch (AtomicMoveNotSupportedException e) {
                 Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING);
             }
-        } 
+        }
         finally {
             Files.deleteIfExists(temporary);
         }
@@ -48,7 +48,7 @@ final class BankStorage {
     static Map<String, Customer> load(Path source) throws IOException {final Object parsed;
         try {
             parsed = new JsonParser(Files.readString(source, StandardCharsets.UTF_8)).parse();
-        } 
+        }
         catch (IllegalArgumentException e) {throw new IOException("Invalid JSON in " + source + ": " + e.getMessage(), e);
         }
 
@@ -77,6 +77,23 @@ final class BankStorage {
                 Object activeLoanValue = item.get("activeLoanId");
                 String activeLoanId = activeLoanValue == null ? null : string(activeLoanValue, "activeLoanId");
                 Customer customer = new Customer(id, username, passwordHash, activeLoanId);
+
+                Object activeLoanJson = item.get("activeLoan");
+                if (activeLoanJson != null) {
+                    Map<String, Object> loanData = object(activeLoanJson, "activeLoan");
+                    String loanId = string(loanData.get("loanId"), "loanId");
+                    String lenderId = string(loanData.get("lenderId"), "lenderId");
+                    String accountId = string(loanData.get("incomingAccountId"), "incomingAccountId");
+                    BigDecimal principal = new BigDecimal(string(loanData.get("principal"), "principal"));
+                    BigDecimal percentage = new BigDecimal(string(loanData.get("percentage"), "percentage"));
+                    BigDecimal totalRepay = new BigDecimal(string(loanData.get("totalRepay"), "totalRepay"));
+                    LocalDate startDate = LocalDate.parse(string(loanData.get("date"), "date"));
+                    Loan activeLoan = new Loan(
+                        loanId, lenderId, id, accountId,
+                        principal, percentage, totalRepay, startDate);
+                    customer.restoreActiveLoan(activeLoan);
+                }
+
                 Set<String> names = new HashSet<>();
                 for (Object accountValue : array(item.get("accounts"), "accounts")) {
                     Map<String, Object> accountJson = object(accountValue, "account");
@@ -163,7 +180,7 @@ final class BankStorage {
 
             return loaded;
 
-        } 
+        }
         catch (RuntimeException e) {
             throw new IOException("Invalid bank data in " + source + ": " + e.getMessage(), e);
         }
@@ -197,6 +214,30 @@ final class BankStorage {
                 out.append("null");
             } else {
                 quoted(out, c.getActiveLoanId());
+            }
+            // Saves the accepted loan terms
+            out.append(",\n      \"activeLoan\": ");
+            Loan activeLoan = c.getActiveLoan();
+            if (activeLoan == null) {
+                out.append("null");
+            } else {
+                out.append("{\"loanId\": ");
+                quoted(out, activeLoan.getLoanId());
+                out.append(", \"lenderId\": ");
+                quoted(out, activeLoan.getLenderId());
+                out.append(", \"borrowerId\": ");
+                quoted(out, activeLoan.getBorrowerId());
+                out.append(", \"incomingAccountId\": ");
+                quoted(out, activeLoan.getIncomingAccountId());
+                out.append(", \"principal\": ");
+                quoted(out, activeLoan.getPrincipal().toPlainString());
+                out.append(", \"percentage\": ");
+                quoted(out, activeLoan.getPercentage().toPlainString());
+                out.append(", \"totalRepay\": ");
+                quoted(out, activeLoan.getTotalRepay().toPlainString());
+                out.append(", \"date\": ");
+                quoted(out, activeLoan.getStartDate().toString());
+                out.append("}");
             }
             out.append(",\n      \"reservedAccountId\": ");
             if (c.getReservedAccountId() == null) {
