@@ -18,6 +18,7 @@ import java.util.StringJoiner;
 public class NewBank {
 	
 	private static final Path DATA_FILE =Path.of("NewBank_data.json");
+	private static final BigDecimal loan_percent = BigDecimal.TEN;
 	private static final NewBank bank = new NewBank();
 	private boolean storageHealthy = true;
 	private HashMap<String, Customer> customers;
@@ -445,12 +446,262 @@ public class NewBank {
 		return "Taking a loan is not available yet.";
 	}
 
+	//asks the user what account they want to loan from and sets aside a reserved account
+	// to hold the money until it is accepted
 	private String offerLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Offering a loan is not available yet.";
+		if (getAccounts(customer).isEmpty()) {
+			return "You have no accounts to fund a loan from. Please create an account first.";
+		}
+
+		out.println();
+		out.println("Offer a loan");
+		out.println("Choose an account to fund the loan:");
+
+		Account account = selectAccount(customer, in, out);
+
+		if (account == null) {
+			return null;
+		}
+
+		out.println();
+		out.println("How much would you like to lend?");
+
+		BigDecimal principal = readAmount(in, out);
+
+		if (principal == null) {
+			return null;
+		}
+
+		BigDecimal charge = Loan.charge(principal, loan_percent);
+		BigDecimal total = principal.add(charge);
+
+		displayLoanOffer(account, principal, charge, total, out);
+
+		if (!confirm("Offer this loan", in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+
+			Customer owner = customers.get(customer.getKey());
+
+			if (!storageHealthy || owner == null) {
+				return "Loan offer declined: unable to save bank data.";
+			}
+
+			if (!owner.getAccounts().contains(account)) {
+				return "That account is no longer available.";
+			}
+
+			//checks for problems with offering the loan again.
+			String problem = loanOfferProblem(customer, account, principal);
+
+			if (problem != null) {
+				return problem;
+			}
+
+			Loan offer;
+			Transaction transaction;
+
+			try {
+				offer = Loan.create(customer.getKey(), account.getAccountId(), principal, loan_percent);
+				transaction = new Transaction(
+						"LOAN OFFER " + account.getAccountName() + " " + principal.toPlainString(),
+						LocalDate.now());
+			} catch (IllegalArgumentException e) {
+				return "Loan offer could not be completed.";
+			}
+
+			// Create the reserved account only when the offer is ready to proceed.
+			Account reserved = owner.createReservedAccount();
+
+			// Transfer the loan amount into the reserved account.
+			if (!transfer(account, reserved, principal)) {
+				return "Loan offer could not be completed.";
+			}
+
+			owner.addLoanOffer(offer);
+			owner.addTransaction(transaction);
+
+			// Save changes. Failed saves reload the previous data.
+			if (!saveAfterChange()) {
+				return "Loan offer declined: unable to save bank data.";
+			}
+
+			return "Loan offer created. " + principal.toPlainString()
+					+ " has been set aside from your "
+					+ account.getAccountName()
+					+ " account.\n"
+					+ "A borrower will repay: " + total.toPlainString() + ".\n"
+					+ "New balance for " + account.getAccountName()
+					+ ": " + account.getBalance().toPlainString();
+		}
 	}
 
+	//any problems that may arise when offering a loan
+	private String loanOfferProblem(CustomerID customer, Account account, BigDecimal principal) {
+
+		Customer owner = customers.get(customer.getKey());
+
+		if (owner == null) {
+			return "Customer account could not be found.";
+		}
+
+		if (principal.stripTrailingZeros().scale() > 0) {
+			return "Loans must be a whole number, for example 100.";
+		}
+
+		if (!isEligibleForLoan(customer, principal)) {
+
+			if (owner.hasActiveLoan()) {
+				return "You are not eligible to offer a loan while you have an active loan.";
+			}
+
+			BigDecimal limit = owner.getTotalBalance().multiply(BigDecimal.valueOf(2));
+
+			return "You are not eligible to offer a loan of "
+					+ principal.toPlainString()
+					+ ". The most you can offer is "
+					+ limit.toPlainString();
+		}
+
+		if (!canOfferLoan(customer, account, principal)) {
+
+			return "Your " + account.getAccountName()
+					+ " account cannot fund a loan of "
+					+ principal.toPlainString()
+					+ ". It must keep at least 10% of the loan after funding it";
+		}
+		return null;
+	}
+
+	// Display details before asking for confirmation.
+	private void displayLoanOffer(
+			Account account,
+			BigDecimal principal,
+			BigDecimal charge,
+			BigDecimal total,
+			PrintWriter out) {
+
+		out.println();
+		out.println("Loan offer details");
+		out.println("Funded from: " + account.getAccountName());
+		out.println("Loan amount: " + principal.toPlainString());
+
+		out.println("Charge: "
+				+ loan_percent.toPlainString()
+				+ "% ("
+				+ charge.toPlainString()
+				+ ")");
+
+		out.println("Total the borrower repays: " + total.toPlainString());
+
+		out.println("The loan amount will be set aside and cannot be spent until the offer is accepted or withdrawn.");
+	}
+
+	// Transfers money between accounts.
+	private boolean transfer(Account from, Account to, BigDecimal amount) {
+
+		if (!from.withdraw(amount)) {
+			return false;
+		}
+
+		if (!to.deposit(amount)) {
+			if (!from.deposit(amount)) {
+				throw new IllegalStateException("Unable to restore account balance after failed transfer.");
+			}
+			return false;
+		}
+		return true;
+	}
+
+	//asks the user to withdraw an offer and withdraws it to the account they used to fund it.
 	private String withdrawLoanOffer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Withdrawing a loan offer is not available yet.";
+		List<Loan> offers;
+		synchronized (this) {
+			Customer owner = customers.get(customer.getKey());
+			offers = owner == null ? Collections.emptyList() : owner.getLoanOffers();
+		}
+
+		if (offers.isEmpty()) {
+			return "You have no loan offers to withdraw.";
+		}
+		Loan offer = selectLoanOffer(offers, in, out);
+		if (offer == null) {
+			return null;
+		}
+
+		if (!confirm("Withdraw the loan offer of " + offer.getPrincipal().toPlainString(), in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			Customer owner = customers.get(customer.getKey());
+			if (!storageHealthy || owner == null) {
+				return "Withdraw declined: unable to save bank data.";
+			}
+
+			if (owner.findLoanOffer(offer.getLoanId()) == null) {
+				return "This offer is no longer available.";
+			}
+
+			Account fundedAccount = null;
+			for (Account account : owner.getAccounts()) {
+				if (account.getAccountId().equals(offer.getIncomingAccountId())) {
+					fundedAccount = account;
+				}
+			}
+			if (fundedAccount == null) {
+				fundedAccount = owner.getDefaultReceivingAccount();
+			}
+			if (fundedAccount == null) {
+				return "Withdraw declined: You have no account to receive the money.";
+			}
+
+			Account reserved = owner.getReservedAccount();
+			if (reserved == null || !transfer(reserved, fundedAccount, offer.getPrincipal())) {
+				return "Withdrawal could not be completed.";
+			}
+			owner.removeLoanOffer(offer.getLoanId());
+
+			owner.addTransaction(new Transaction("LOAN OFFER WITHDRAWN " + fundedAccount.getAccountName()
+					+ " " + offer.getPrincipal().toPlainString(), LocalDate.now()));
+
+			if (!saveAfterChange()) {
+				return "Withdraw declined. unable to save to bank data.";
+			}
+			return "Loan offer withdrawn.\n" + fundedAccount.getAccountName()
+					+ " new balance: " + fundedAccount.getBalance().toPlainString();
+		}
+	}
+
+	private Loan selectLoanOffer(List<Loan> offers, BufferedReader in, PrintWriter out) throws IOException {
+		out.println();
+		out.println("Open Loan Offers");
+		for (int i = 0; i < offers.size(); i++) {
+			out.println((i + 1) + " - " + offers.get(i));
+		}
+		out.println();
+		out.println("Enter an offer number, or 0 to cancel:");
+
+		String input;
+		while ((input = in.readLine()) != null) {
+			try {
+				int choice = Integer.parseInt(input.trim());
+				if (choice == 0) {
+					out.println();
+					out.println("Transaction cancelled.");
+					return null;
+				}
+				if (choice > 0 && choice <= offers.size()) {
+					return offers.get(choice - 1);
+				}
+			} catch (NumberFormatException e) {
+			}
+			out.println();
+			out.println("Invalid offer number. Enter a listed number, or 0 to cancel:");
+		}
+		return null;
 	}
 
 	private String showMyLoans(CustomerID customer) {

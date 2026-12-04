@@ -9,7 +9,8 @@ public class Account {
 	
 	public enum AccountType{
 		CURRENT,
-		SAVINGS
+		SAVINGS,
+		RESERVED_FOR_LOAN
 	}
 
 	private final String accountId;
