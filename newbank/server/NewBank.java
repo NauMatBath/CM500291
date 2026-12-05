@@ -545,6 +545,12 @@ public class NewBank {
 		}
 
 		lender.removeLoanOffer(offer.getLoanId());
+
+		borrower.addTransaction(new Transaction(
+			"Loan received " + receivingAccount.getAccountName() + " " + principal.toPlainString(),
+			LocalDate.now()));
+
+
 		if (!saveAfterChange()) {
 			return "The loan could not be saved. Please check your balance before trying again";
 		}
