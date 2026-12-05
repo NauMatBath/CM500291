@@ -15,6 +15,7 @@ public class Customer {
 	private ArrayList<Account> accounts;
 	private String defaultReceivingAccountId;
 	private String activeLoanId;
+	private Loan activeLoan;
 	private final List<Transaction> transactions = new ArrayList<>();
 	private String username;
 	private String password;
@@ -206,6 +207,10 @@ public class Customer {
 		return activeLoanId;
 	}
 
+	public Loan getActiveLoan() {
+		return activeLoan;
+	}
+
 	public boolean hasActiveLoan() {
 		return activeLoanId != null;
 	}
@@ -215,7 +220,18 @@ public class Customer {
 			return false;
 		}
 		activeLoanId = loan.getLoanId();
+		activeLoan = loan;
 		return true;
+	}
+
+	// Attaches the loan loaded from disk to the customer record after checking it matches the active loan ID.
+	void restoreActiveLoan(Loan loan) {
+		if (loan == null
+				|| !loan.getLoanId().equals(activeLoanId)
+				|| !customerID.equals(loan.getBorrowerId())) {
+			throw new IllegalArgumentException("Active loan does not match the customer record.");
+			}
+		this.activeLoan = loan;
 	}
 
 	// Clear the marker only after this loan has been fully repaid.
@@ -224,6 +240,7 @@ public class Customer {
 			return false;
 		}
 		activeLoanId = null;
+		activeLoan = null;
 		return true;
 	}
 

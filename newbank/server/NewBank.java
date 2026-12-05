@@ -13,16 +13,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.StringJoiner;
+import java.util.ArrayList;
 
 //contains the banking data and business logic.
 public class NewBank {
-	
+
 	private static final Path DATA_FILE =Path.of("NewBank_data.json");
 	private static final BigDecimal loan_percent = BigDecimal.TEN;
 	private static final NewBank bank = new NewBank();
 	private boolean storageHealthy = true;
 	private HashMap<String, Customer> customers;
-	
+
 	private NewBank() {
 		customers = new HashMap<>();
 		try {
@@ -37,7 +38,7 @@ public class NewBank {
 				saveData();
 				System.out.println("New bank data created.");
 			}
-		} 
+		}
 		catch (IOException e) {
 			throw new UncheckedIOException("Unable to initialise NewBank data", e);
 		}
@@ -58,13 +59,13 @@ public class NewBank {
 		try {
 			saveData();
 			return true;
-		} 
+		}
 		catch (IOException e) {
 			System.err.println("Bank save failed: " + e.getMessage());
 			try {
 				// Restore the previously saved information.
 				loadData();
-			} 
+			}
 			catch (IOException recoveryError) {
 				// Disable further banking transactions.
 				storageHealthy = false;
@@ -74,7 +75,7 @@ public class NewBank {
 		}
 	}
 
-	private Customer findCustomerByUsername(String username) 
+	private Customer findCustomerByUsername(String username)
 	{
 		for(Customer c : customers.values()) {
 			if(c.getUsername().equals(username)) {
@@ -83,21 +84,21 @@ public class NewBank {
 		}
 		return null;
 	}
-	
+
 	private void addTestData() {
 		Customer bhagy = new Customer("Bhagy", "password");
 		bhagy.addAccount(new Account("Main", 1000.0));
 		customers.put(bhagy.getCustomerId(), bhagy);
-		
+
 		Customer christina = new Customer("Christy", "Password67");
 		christina.addAccount(new Account("Savings", 1500.0));
 		customers.put(christina.getCustomerId(), christina);
-		
+
 		Customer john = new Customer("BigJohn", "Password123");
 		john.addAccount(new Account("Checking", 250.0));
 		customers.put(john.getCustomerId(), john);
 	}
-	
+
 	public static NewBank getBank() {
 		return bank;
 	}
@@ -112,7 +113,7 @@ public class NewBank {
 		customers.put(customer.getCustomerId(), customer);
 		return saveAfterChange();
 	}
-	
+
 	public synchronized boolean usernameExists(String userName) {
 		return findCustomerByUsername(userName) != null;
 	}
@@ -245,7 +246,7 @@ public class NewBank {
 				return "FAIL";
 		}
 	}
-	
+
     private String editUserDetails(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
         while (true) {
             out.println();
@@ -385,7 +386,7 @@ public class NewBank {
             return "Password changed successfully.";
         }
     }
-	
+
 	// Loans submenu. Shows the loan options and keeps asking until the customer chooses 0 to go back.
 	private String loanMenu(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		while (true) {
@@ -443,7 +444,135 @@ public class NewBank {
 	}
 
 	private String takeLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Taking a loan is not available yet.";
+		out.println("Enter the amount you would like to borrow in whole pounds, or press 0 to cancel:");
+
+		String input = in.readLine();
+		if (input == null || input.trim().equals("") || input.trim().equals("0")) {
+			return "Loan request cancelled.";
+		}
+
+		BigDecimal amount;
+		try {
+			amount = new BigDecimal(input.trim());
+		} catch (NumberFormatException e) {
+			return "Invalid amount. Please enter a positive whole number.";
+		}
+		if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {	// Accepts whole pound values and rejects non-whole values.
+			return "Invalid amount. Please enter a positive whole number.";
+		}
+
+		if (!isEligibleForLoan(customer, amount)) {
+			return "You are not eligible to borrow that amount. You can borrow up to twice your total balance, and you cannot have any active loans.";
+		}
+		// Find matching loan offers from other customers.
+		List<Loan> matchingOffers = findMatchingLoanOffers(customer, amount);
+		if (matchingOffers.isEmpty()) {
+			return "No open loan offers match your request of " + amount.toPlainString() + ". Please try a different amount or check back later.";
+		}
+
+		Loan selectedOffer = selectLoanOffer(matchingOffers, in, out);
+		if (selectedOffer == null) {
+			return null;
+		}
+		out.println("Choose an account to recieve the loan:");
+		Account receivingAccount = selectAccount(customer, in, out);
+		if (receivingAccount == null) {
+			return null;
+		}
+
+		BigDecimal principal = selectedOffer.getPrincipal();
+		BigDecimal totalRepay = selectedOffer.getTotalRepay();
+		BigDecimal interest = totalRepay.subtract(principal);
+
+		out.println("Loan amount: £" + principal.toPlainString());
+		out.println("Interest: " + selectedOffer.getPercentage().toPlainString() + "% (£" + interest.toPlainString() + ")");
+		out.println("Total to repay: £" + totalRepay.toPlainString());
+		out.println("Recieving account: " + receivingAccount.getAccountName());
+
+		if (!confirm("Accept this loan", in, out)) {
+			return null;
+		}
+
+		return acceptLoan(customer, selectedOffer, receivingAccount.getAccountId());
+		// Final repayment calculation not yet implemented - waiting on F026
+		// BigDecimal unroundedInterest = amount.multiply(interestRate).movePointLeft(2);
+		// BigDecimal finalRepayable = amount.add(unroundedInterest).setScale(2, RoundingMode.HALF_UP);
+		// BigDecimal interestCharged = finalRepayable.subtract(amount);
+	}
+
+	private synchronized String acceptLoan(CustomerID borrowerId, Loan selectedOffer, String receivingAccountId) {
+		Account receivingAccount = null;
+
+		// Checks that the lender and offer still exist and that the offer is still open.
+		Customer lender = customers.get(selectedOffer.getLenderId());
+		Loan offer = lender == null ? null : lender.findLoanOffer(selectedOffer.getLoanId());
+		if (offer == null || offer.isAccepted()) {
+			return "This loan offer is no longer available.";
+		}
+
+		BigDecimal principal = offer.getPrincipal();
+		if (!isEligibleForLoan(borrowerId, principal)) {
+			return "You are no longer eligible to take out this loan.";
+		}
+
+		Customer borrower = customers.get(borrowerId.getKey());
+
+		for (Account account : borrower.getAccounts()) {
+			if (receivingAccountId.equals(account.getAccountId())
+				&& account != borrower.getReservedAccount()) {
+					receivingAccount = account;
+					break;
+				}
+		}
+
+		if (receivingAccount == null) {
+			return "The account you have selected is no longer available. The loan has been cancelled.";
+		}
+
+		Account reservedAccount = lender.getReservedAccount();
+		if (reservedAccount == null) {
+			return "Funding account missing: The loan has been cancelled."; // guards against a missing lender account.
+		}
+
+		Loan acceptedLoan = offer.accept(borrowerId.getKey());
+		if (!borrower.setActiveLoan(acceptedLoan)) {
+			return "The loan could not be recorded.";
+		}
+
+		if (!transfer(reservedAccount, receivingAccount, principal)) {
+			borrower.clearActiveLoan(acceptedLoan.getLoanId());	// Clears the loan so the borrower owes nothing if transfer fails.
+			return "The loan funds could not be transferred. The loan has been cancelled.";
+		}
+
+		lender.removeLoanOffer(offer.getLoanId());
+
+		borrower.addTransaction(new Transaction(
+			"Loan received " + receivingAccount.getAccountName() + " " + principal.toPlainString(),
+			LocalDate.now()));
+
+
+		if (!saveAfterChange()) {
+			return "The loan could not be saved. Please check your balance before trying again";
+		}
+
+		return "Loan accepted. £" + principal.toPlainString()
+				+ " transferred to " + receivingAccount.getAccountName() + ".";
+	}
+
+	private synchronized List<Loan> findMatchingLoanOffers(CustomerID borrower, BigDecimal amount) {
+		List<Loan> matchingOffers = new java.util.ArrayList<>();
+		for (Customer lender : customers.values()) {
+			if (lender.getCustomerId().equals(borrower.getKey())) {
+				continue; // Skips the borrower's own listed offers.
+			}
+
+			for (Loan offer : lender.getLoanOffers()) {
+				if (!offer.isAccepted() && offer.getPrincipal().compareTo(amount) == 0) {
+					matchingOffers.add(offer);
+				}
+			}
+		}
+		return matchingOffers;
 	}
 
 	//asks the user what account they want to loan from and sets aside a reserved account
@@ -1379,7 +1508,7 @@ private String readAccountName(BufferedReader in, PrintWriter out) throws IOExce
 	}
 
 // Add saveData() to save customers, accounts and balances to a file.
-// Add loadData() to restore them from the file. 
+// Add loadData() to restore them from the file.
 // After each successful change we need to update this saved datafile.
 
 // Load saved data when the server starts.

@@ -64,6 +64,42 @@ public class Loan {
 		this.totalRepay = totalRepay.setScale(2, RoundingMode.UP);
 	}
 
+	// Creates an accepted loan from an open offer and borrower ID.
+	// Loan starts on the day the borrower accepts the offer.
+	private Loan(Loan offer, String borrowerID) {
+		if (offer == null || offer.isAccepted()
+				|| borrowerID == null || borrowerID.isBlank()
+				|| offer.getLenderId().equals(borrowerID)) {
+			throw new IllegalArgumentException("Invalid loan offer: Open loan offer and valid borrower ID required");
+		}
+
+		this.loanId = offer.getLoanId();
+		this.borrowerId = borrowerID;
+		this.lenderId = offer.getLenderId();
+		this.incomingAccountId = offer.getIncomingAccountId();
+		this.principal = offer.getPrincipal();
+		this.percentage = offer.getPercentage();
+		this.totalRepay = offer.getTotalRepay();
+		this.startDate = LocalDate.now();
+	}
+
+	// Restores an accepted loan with all its data and start date.
+	Loan(String loanId, String lenderID, String borrowerId, String incomingAccountId,
+			BigDecimal principal, BigDecimal percentage, BigDecimal totalRepay, LocalDate startDate) {
+		this.loanId = loanId;
+		this.lenderId = lenderID;
+		this.borrowerId = borrowerId;
+		this.incomingAccountId = incomingAccountId;
+		this.principal = principal;
+		this.percentage = percentage;
+		this.totalRepay = totalRepay;
+		this.startDate = startDate;
+	}
+
+	public Loan accept(String borrowerID) {
+		return new Loan(this, borrowerID);
+	}
+
 	static Loan create(String lenderId, String outboundAccountId, BigDecimal principal, BigDecimal percentage) {
 		BigDecimal total = principal.add(charge(principal, percentage));
 		return new Loan(UUID.randomUUID().toString(), lenderId, outboundAccountId, principal,
