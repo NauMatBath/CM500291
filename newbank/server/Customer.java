@@ -265,7 +265,7 @@ public class Customer {
 
 		if (reserved == null) {
 			reserved = new Account("Reserved" + customerID,
-					0.00, Account.AccountType.SAVINGS);
+					0.00, Account.AccountType.RESERVED_FOR_LOAN);
 			accounts.add(reserved);
 			reservedAccountID = reserved.getAccountId();
 		}

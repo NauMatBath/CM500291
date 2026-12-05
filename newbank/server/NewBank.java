@@ -569,6 +569,8 @@ public class NewBank {
 		return matchingOffers;
 	}
 
+	//asks the user what account they want to loan from and sets aside a reserved account
+	// to hold the money until it is accepted
 	private String offerLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		if (getAccounts(customer).isEmpty()) {
 			return "You have no accounts to fund a loan from. Please create an account first.";
@@ -593,12 +595,6 @@ public class NewBank {
 			return null;
 		}
 
-		String problem = loanOfferProblem(customer, account, principal);
-
-		if (problem != null) {
-			return problem;
-		}
-
 		BigDecimal charge = Loan.charge(principal, loan_percent);
 		BigDecimal total = principal.add(charge);
 
@@ -620,6 +616,25 @@ public class NewBank {
 				return "That account is no longer available.";
 			}
 
+			//checks for problems with offering the loan again.
+			String problem = loanOfferProblem(customer, account, principal);
+
+			if (problem != null) {
+				return problem;
+			}
+
+			Loan offer;
+			Transaction transaction;
+
+			try {
+				offer = Loan.create(customer.getKey(), account.getAccountId(), principal, loan_percent);
+				transaction = new Transaction(
+						"LOAN OFFER " + account.getAccountName() + " " + principal.toPlainString(),
+						LocalDate.now());
+			} catch (IllegalArgumentException e) {
+				return "Loan offer could not be completed.";
+			}
+
 			// Create the reserved account only when the offer is ready to proceed.
 			Account reserved = owner.createReservedAccount();
 
@@ -628,21 +643,8 @@ public class NewBank {
 				return "Loan offer could not be completed.";
 			}
 
-			// Record the loan offer and transaction.
-			owner.addLoanOffer(
-					Loan.create(
-							customer.getKey(),
-							account.getAccountId(),
-							principal,
-							loan_percent
-					)
-			);
-
-			owner.addTransaction(new Transaction(
-					"LOAN OFFER " + account.getAccountName() + " "
-							+ principal.toPlainString(),
-					LocalDate.now()
-			));
+			owner.addLoanOffer(offer);
+			owner.addTransaction(transaction);
 
 			// Save changes. Failed saves reload the previous data.
 			if (!saveAfterChange()) {
@@ -659,6 +661,7 @@ public class NewBank {
 		}
 	}
 
+	//any problems that may arise when offering a loan
 	private String loanOfferProblem(CustomerID customer, Account account, BigDecimal principal) {
 
 		Customer owner = customers.get(customer.getKey());
@@ -735,6 +738,7 @@ public class NewBank {
 		return true;
 	}
 
+	//asks the user to withdraw an offer and withdraws it to the account they used to fund it.
 	private String withdrawLoanOffer(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
 		List<Loan> offers;
 		synchronized (this) {
@@ -764,25 +768,33 @@ public class NewBank {
 				return "This offer is no longer available.";
 			}
 
-			Account target = owner.getDefaultReceivingAccount();
-			if (target == null) {
-				return "Withdraw declined. You have no account to receive the money.";
+			Account fundedAccount = null;
+			for (Account account : owner.getAccounts()) {
+				if (account.getAccountId().equals(offer.getIncomingAccountId())) {
+					fundedAccount = account;
+				}
+			}
+			if (fundedAccount == null) {
+				fundedAccount = owner.getDefaultReceivingAccount();
+			}
+			if (fundedAccount == null) {
+				return "Withdraw declined: You have no account to receive the money.";
 			}
 
 			Account reserved = owner.getReservedAccount();
-			if (reserved == null || !transfer(reserved, target, offer.getPrincipal())) {
+			if (reserved == null || !transfer(reserved, fundedAccount, offer.getPrincipal())) {
 				return "Withdrawal could not be completed.";
 			}
 			owner.removeLoanOffer(offer.getLoanId());
 
-			owner.addTransaction(new Transaction("LOAN OFFER WITHDRAWN " + target.getAccountName()
+			owner.addTransaction(new Transaction("LOAN OFFER WITHDRAWN " + fundedAccount.getAccountName()
 					+ " " + offer.getPrincipal().toPlainString(), LocalDate.now()));
 
 			if (!saveAfterChange()) {
 				return "Withdraw declined. unable to save to bank data.";
 			}
-			return "Loan offer withdrawn.\n" + target.getAccountName()
-					+ " new balance: " + target.getBalance().toPlainString();
+			return "Loan offer withdrawn.\n" + fundedAccount.getAccountName()
+					+ " new balance: " + fundedAccount.getBalance().toPlainString();
 		}
 	}
 
