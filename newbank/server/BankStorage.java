@@ -91,6 +91,10 @@ final class BankStorage {
                     Loan activeLoan = new Loan(
                         loanId, lenderId, id, accountId,
                         principal, percentage, totalRepay, startDate);
+                    // Older files have no amountRepaid, so their loans start with nothing repaid.
+                    if (loanData.containsKey("amountRepaid")) {
+                        activeLoan.restoreAmountRepaid(new BigDecimal(string(loanData.get("amountRepaid"), "amountRepaid")));
+                    }
                     customer.restoreActiveLoan(activeLoan);
                 }
 
@@ -235,6 +239,8 @@ final class BankStorage {
                 quoted(out, activeLoan.getPercentage().toPlainString());
                 out.append(", \"totalRepay\": ");
                 quoted(out, activeLoan.getTotalRepay().toPlainString());
+                out.append(", \"amountRepaid\": ");
+                quoted(out, activeLoan.getAmountRepaid().toPlainString());
                 out.append(", \"date\": ");
                 quoted(out, activeLoan.getStartDate().toString());
                 out.append("}");
