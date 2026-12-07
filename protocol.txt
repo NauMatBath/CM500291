@@ -125,14 +125,6 @@ Accounts
 - A successful move displays both accounts' new balances.
 - If the receiving account cannot be credited, the sending account is refunded.
 
-Direct MOVE command
-MOVE <amount> <from-account-name> <to-account-name>
-Example: MOVE 100 Main Savings
-This form executes immediately without the account-selection or confirmation prompts.
-Both account names must be single words and must match their stored spelling.
-Use the prompted flow for account names containing spaces.
-Invalid arguments return usage guidance or an explanation of the failure.
-
 
 6 - Create new account [NEWACCOUNT]
 - Selecting 6 returns the following options: 
@@ -209,7 +201,7 @@ Default receiving account
     1 - Browse the loan marketplace      SHOWLOANS
     2 - Take a loan                      TAKELOAN
     3 - Offer a loan                     OFFERLOAN
-    4 - Withdraw my loan offer
+    4 - Withdraw my loan offer           WITHDRAWLOAN
     5 - My loans                         MYLOANS
     6 - Repay a loan                     REPAYLOAN
     0 - Back to main menu
@@ -246,7 +238,7 @@ Loan eligibility:
 - Reserved account is only created when the offer is confirmed as eligible. The amount 
   is then transferred to the reserved account and listed on the loan marketplace.
 
-4 - Withdraw my loan offer
+4 - Withdraw my loan offer [WITHDRAWLOAN]
 - Checks there is an available loan offer to withdraw. 
 - If so, withdraws the amount from the reserved account and pays back into the original
   account the loan offer amount came from. If that account no longer exists, the payment
