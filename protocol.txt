@@ -1,14 +1,6 @@
-NEWBANK PROTOCOL
+This document details the protocol for interacting with the NewBank server.  
 
-This reference describes the commands and behaviour in the current source code.
-Registration creates a customer profile. NEWACCOUNT creates a bank account after login.
-
-CONNECTION AND INPUT
-The example client connects to localhost on TCP port 14002.
-Send each menu choice, command or answer on a separate line by pressing Enter.
-Responses may contain several lines, account lists and blank lines.
-Wait for the next prompt before entering an answer.
-Banking commands are available after a successful login.
+After running the server and connecting via ExampleClient, the customer sees the Welcome Menu:
 
 WELCOME MENU
 1 - Log in
@@ -18,32 +10,31 @@ WELCOME MENU
 Enter one of these numeric choices. Invalid choices show an error and repeat the menu.
 
 Log in
-Enter an existing username and then its password.
-An unknown username shows an error and prompts for another username; these retries
-have no fixed limit and do not consume a recognised customer's password attempts.
-A recognised username has three password attempts in total. Each wrong password
-displays the remaining count: 2, then 1, then 0.
-After the third wrong password, further logins for that customer are refused.
-The current handler returns to the welcome menu at this point, even though its
-lock message says "Closing connection."
-A successful login resets the failed-password count and opens the banking menu.
-Attempts and locks are not saved in JSON. They reset when customer data is loaded,
-including when the server restarts or recovers the last saved data.
+- Enter an existing username and then its password.
+- An unknown username shows an error and prompts for another username with no retry limit.
+- A recognised username has three password attempts in total. Each wrong password 
+  displays the remaining count: 2, then 1, then 0.
+- After the third wrong password, further logins for that customer are refused.
+  The handler closes the connection.
+- A successful login resets the failed-password count and opens the banking menu.
 
 Register
-Enter a username of at least four characters that is not already taken.
-An exact duplicate shows "Error: Username is already taken" and prompts for
-another username before asking for a password.
-Enter a password of at least four characters, then repeat it to confirm.
-Short usernames or passwords repeat their prompt. A password-confirmation mismatch
-starts the password-entry step again.
-Usernames and passwords must not be blank. Usernames are case-sensitive:
-Alice and alice are different usernames. Registration and login preserve spaces.
-The username is checked again when creating the customer, so simultaneous
-registration attempts cannot create two customers with the same username.
-Successful registration returns to the welcome menu. A new customer has no
-bank accounts and must create one after logging in.
-Registration fails if the username becomes taken or the details cannot be saved.
+- Enter a username of at least four characters that is not already taken.
+- An exact duplicate shows "Error: Username is already taken" and prompts for
+  another username before asking for a password.
+- Enter a password of at least four characters, then repeat it to confirm.
+- A password-confirmation mismatch starts the password-entry step again.
+- Usernames and passwords must not be blank. Usernames are case-sensitive.
+- The username is checked again when creating the customer, so simultaneous
+  registration attempts cannot create two customers with the same username.
+- Successful registration returns to the welcome menu. A new customer has no
+  bank accounts and must create one after logging in.
+
+Exit
+- Closes connection.
+
+
+After logging in, the customer is provided with the following Bank Menu:
 
 BANKING MENU
 After logging in, use a number or the command shown beside it:
@@ -57,100 +48,82 @@ After logging in, use a number or the command shown beside it:
 8  - Rename account                  RENAMEACCOUNT
 9  - Close account                   CLOSEACCOUNT
 10 - Loans                           LOANS
-11 - Log out
-12 - Exit
+11 - Edit User Details               EDITDETAILS
+12 - Log out                         LOGOUT
+13 - Exit                            EXIT
 
-Banking commands are case-insensitive; surrounding command spaces are ignored.
-Except for the direct MOVE form, enter commands without arguments and answer
-the following prompts separately.
-Account names and usernames are case-sensitive.
-Log out and Exit use the numbers above, rather than text commands.
-An unrecognised banking command returns FAIL.
-After a completed, cancelled or declined operation, the banking menu is shown again.
+Notes:
+- The user is prompted to enter a number, the commands are hidden
+- Banking commands are case-insensitive; surrounding command spaces are ignored.
+- An unrecognised banking command returns FAIL.
+- After a completed, cancelled or declined operation, the banking menu is shown again.
 
-ACCOUNT SELECTION, AMOUNTS AND CONFIRMATION
-Choose an account using the number beside it in the displayed list.
-These numbers are list positions, not permanent account IDs.
-Enter 0 to cancel where the account or account-creation prompt offers it.
-Invalid account numbers or non-numeric choices prompt again.
-Account names are trimmed, must contain 1-30 characters, and cannot be 0 because
-that value cancels name entry. Names are unique within each customer's accounts.
-Different customers may use the same account name.
 
-Amounts must be positive whole numbers or have exactly two decimal places.
-Examples: 100, 100.00 and 100.50 are accepted; 0, -10, 100.5 and 100.501 are rejected.
-Enter digits with an optional decimal point and two fractional digits; currency
-symbols, separators, signs and scientific notation are not accepted.
-Whole amounts are treated as two-decimal amounts: 100 becomes 100.00.
-Invalid amounts prompt again. Entering 0 at an amount prompt does not cancel.
+1 - Show my accounts [SHOWMYACCOUNTS]
+- Lists all accounts owned by the signed-in customer and their current balances.
+- Example: Main: 1000.00 (default receiving account)
+- The default receiving account is marked in your own account list.
+- If there are no accounts, returns "You have no accounts."
 
-At a confirmation prompt, enter yes or y to proceed, or no or n to cancel.
-Confirmation answers are case-insensitive. Other answers prompt again.
-Declining confirmation cancels that operation without changing balances or history.
-Disconnecting before an operation is committed cancels it; a disconnect after a
-successful save does not undo the completed operation.
+Accounts
+- Amounts must be positive whole numbers or have exactly two decimal places.
+- Examples: 100, 100.00 and 100.50 are accepted; 0, -10, 100.5 and 100.501 are rejected.
+- Enter digits with an optional decimal point and two fractional digits.
+- Currency symbol not accepted.
+- Three types of Accounts are available: Current, Savings, Reserved for Loan
 
-SHOWMYACCOUNTS
-Select 1 or enter SHOWMYACCOUNTS.
-Lists all accounts owned by the signed-in customer and their current balances.
-Example: Main: 1000.00 (default receiving account)
-The default receiving account is marked in your own account list.
-If there are no accounts, returns "You have no accounts."
 
-DEPOSIT
-Select 2 or enter DEPOSIT.
-Choose one of your accounts, enter the amount, review the details and confirm.
-If you have no accounts, an explanation is shown immediately.
-A successful deposit shows the amount added and the account's new balance.
+2 - Deposit [DEPOSIT]
+- Choose one of your accounts, enter the amount, review the details and confirm.
+- If the user has no accounts, returns "You have no accounts to deposit into. Please 
+  create an account first."
+- A successful deposit shows the amount added and the account's new balance.
 
-WITHDRAW
-Select 3 or enter WITHDRAW.
-Choose one of your accounts, enter the amount, review the details and confirm.
-If you have no accounts, an explanation is shown immediately.
-Insufficient funds are checked before confirmation and again when withdrawing.
-A declined withdrawal leaves the balance unchanged.
-A successful withdrawal shows the amount withdrawn and the new balance.
 
-PAY
-Select 4 or enter PAY on its own, then answer the prompts:
-1. Enter the recipient's username.
-2. Choose one of your own accounts to pay from.
-3. Enter the amount.
-4. Review the recipient's username, your sending account and amount, then confirm.
+3 - Withdraw [WITHDRAW]
+- Choose one of your accounts, enter the amount, review the details and confirm.
+- If the user has no accounts, returns "You have no accounts to withdraw from. Please 
+  create an account first.";
+- Insufficient funds are checked before confirmation and again when withdrawing.
+- A declined withdrawal leaves the balance unchanged.
+- A successful withdrawal shows the amount withdrawn and the new balance.
 
-The recipient's accounts, account IDs and balances are never displayed.
-The payment goes to the recipient's default receiving account.
-If you have no accounts to pay from, PAY stops before asking for recipient details.
-Surrounding spaces are removed from the recipient username before lookup.
-An unknown recipient or an unavailable receiving account returns the same message:
-"Payment could not be completed." These recipient checks happen after entering
-your sending account and amount, before confirmation.
-Entering your own username stops PAY immediately, before account selection,
-amount entry or confirmation. It returns to the banking menu with:
-"You cannot pay yourself. Use MOVE to move money between your own accounts."
-Insufficient funds in your own sending account are checked before confirmation
-and again before payment. The recipient's current default is checked again too.
-If any payment step fails, both balances and transaction histories are restored.
-Saving the payment is part of the operation; a save failure also refuses it.
-A successful payment shows the recipient's username, amount and your own new balance.
 
-MOVE
-Select 5 or enter MOVE on its own to use the prompted flow:
-1. Choose your account to move money from.
-2. Enter the amount.
-3. Choose another of your accounts to receive the money.
-4. Review both accounts and the amount, then confirm.
+4 - Pay another customer [PAY]
+- Selecting 4 returns the following flow of prompts:
+    1. Enter the recipient's username.
+    2. Choose one of your own accounts to pay from.
+    3. Enter the amount.
+    4. Review the recipient's username, your sending account and amount, then confirm.
 
-You must own at least two accounts.
-An empty sending account stops the operation immediately after selection.
-Insufficient funds stop the operation after entering the amount, before selecting
-a receiving account or asking for confirmation.
-The sending account is excluded from the receiving list; remaining choices are
-renumbered. Both accounts must belong to the signed-in customer.
-A successful move displays both accounts' new balances.
-Insufficient funds, missing accounts or selecting the same account refuse the move.
-If the receiving account cannot be credited, the sending account is refunded.
-A save failure follows the recovery behaviour described under STORAGE.
+- The recipient's accounts, account IDs and balances are never displayed.
+- The payment goes to the recipient's default receiving account.
+- If you have no accounts to pay from, PAY stops before asking for recipient details.
+- An unknown recipient or an unavailable receiving account returns: "Payment could not 
+  be completed." 
+- If a user enters their own username it stops PAY immediately. Returns: "You cannot 
+  pay yourself. Use MOVE to move money between your own accounts."
+- Insufficient funds in the user's sending account are checked before confirmation
+  and again before payment. 
+- If any payment step fails, both balances and transaction histories are restored.
+- A successful payment shows the recipient's username, amount and the user's new balance.
+
+
+5 - Move money between my accounts [MOVE]
+- Selecting 5 returns the following flow of prompts:
+    1. Choose your account to move money from.
+    2. Enter the amount.
+    3. Choose another of your accounts to receive the money.
+    4. Review both accounts and the amount, then confirm.
+
+- You must own at least two accounts.
+- An empty sending account stops the operation immediately after selection.
+- Insufficient funds stop the operation after entering the amount, before selecting
+  a receiving account.
+- The sending account is excluded from the receiving list; remaining choices are
+  renumbered. Both accounts must belong to the signed-in customer.
+- A successful move displays both accounts' new balances.
+- If the receiving account cannot be credited, the sending account is refunded.
 
 Direct MOVE command
 MOVE <amount> <from-account-name> <to-account-name>
@@ -160,163 +133,165 @@ Both account names must be single words and must match their stored spelling.
 Use the prompted flow for account names containing spaces.
 Invalid arguments return usage guidance or an explanation of the failure.
 
-NEWACCOUNT
-Select 6 or enter NEWACCOUNT.
-Choose 1 for Savings, 2 for Current, or 0 to cancel.
-Enter an account name, or 0 to cancel.
-Surrounding spaces are removed from account names.
-Names must contain 1-30 characters and be unique within your account list.
-Account-name comparisons are case-sensitive.
-Multiple accounts of the same type are permitted.
-Blank or overlong names show an explanation and prompt for a name again.
-A duplicate name shows an explanation and returns to account-type selection.
-A successful creation shows the name and opening balance of 0.00.
-The account and its default setting are saved immediately.
 
-DEFAULT RECEIVING ACCOUNT
-A customer with no accounts has no default receiving account.
-Your first account automatically becomes your default receiving account.
-When creating another account, you are asked whether to make it the default:
-- yes/y: create the new account and make it the default.
-- no/n: create the new account and keep the current default.
-- 0 or disconnect: cancel account creation without changing anything.
-Invalid answers prompt again. Choosing no still creates the account; it only
-declines the change of default.
-The chosen default is identified by account ID, so renaming it keeps the same default.
-The default is saved in JSON and restored after restarting.
-For older saved customers without a default setting, the first listed account is used.
+6 - Create new account [NEWACCOUNT]
+- Selecting 6 returns the following options: 
+    1 - Savings Account
+    2 - Current Account
+    0 - Cancel
+- The Reserved for Loan account type is created when offering a Loan, so is not 
+  an available option here.
+- After selecting 1 or 2, the user is prompted to name their account. Names must 
+  contain 1-30 characters and be unique within your account list.
+- Account-name comparisons are case-sensitive.
+- Multiple accounts of the same type are permitted.
+- A successful creation shows the name and opening balance of 0.00.
 
-HISTORY
-Select 7 or enter HISTORY.
-Shows the customer's 50 most recent transactions across all their accounts,
-newest first, with the server's transaction date in dd/MM/yyyy format.
-If no history exists, returns "No transaction history found."
-Successful deposits, withdrawals, moves and payments are recorded.
-A payment adds a PAY entry for the sender and a RECEIVE entry for the recipient.
-Payment entries show only the account owned by the customer reading the history.
-Older payment entries display their action and amount without private account details.
-Moving a balance before closing an account adds one MOVE entry.
-Failed or cancelled transactions do not add history.
-Registration, account creation, renaming and closing an empty account do not
-add money-movement entries.
-History for a closed account remains in the customer's history.
-Only the latest 50 entries are displayed; the full history is saved in JSON.
-New MOVE entries use "MOVE from <account> to <account> <amount>"; existing MOVE
-entries retain their saved wording.
-New payment entries use "PAY: to <username> from <own account> <amount>" and
-"RECEIVE: from <username> into <own account> <amount>".
+Default receiving account
+- A user's first account automatically becomes their default recieving account.
+- When creating another account, the user is asked whether to make it the default:
+    - yes/y: create the new account and make it the default.
+    - no/n: create the new account and keep the current default.
+    - 0 or disconnect: cancel account creation without changing anything.
+- Invalid answers prompt again. Choosing no still creates the account; it only
+  declines the change of default.
+- The default is saved in JSON.
+- For older saved customers without a default setting, the first listed account 
+  is used.
 
-Example entries:
-DEPOSIT Main 100.00                                28/11/2026
-WITHDRAW Main 50.00                                28/11/2026
-MOVE from Main to Savings 100.00                   28/11/2026
-PAY: to Christy from Main 100.00                   28/11/2026
-RECEIVE: from Bhagy into Savings 100.00            28/11/2026
 
-RENAMEACCOUNT
-Select 8 or enter RENAMEACCOUNT.
-Choose one of your own accounts and enter a new name, or 0 to cancel.
-Names follow the same length, trimming and uniqueness rules as NEWACCOUNT.
-Blank, overlong or already-used names prompt for a new name again. The current
-name also counts as already used.
-Entering a valid new name applies the rename immediately, without an additional
-yes/no confirmation. It is saved and keeps the account's ID, balance and default.
-Past history entries keep the account names recorded when those transactions occurred.
+7 - Transaction history [HISTORY]
+- Shows the customer's 50 most recent transactions across all their accounts,
+  newest first, with the server's transaction date in dd/MM/yyyy format.
+- If no history exists, returns "No transaction history found."
+- Successful deposits, withdrawals, moves and payments are recorded.
+- A payment adds a PAY entry for the sender and a RECEIVE entry for the recipient.
+- Failed or cancelled transactions do not add history.
+- History for a closed account remains in the customer's history.
+- Example entries:
+    DEPOSIT Main 100.00                                28/11/2026
+    WITHDRAW Main 50.00                                28/11/2026
+    MOVE from Main to Savings 100.00                   28/11/2026
+    PAY: to Christy from Main 100.00                   28/11/2026
+    RECEIVE: from Bhagy into Savings 100.00            28/11/2026
 
-CLOSEACCOUNT
-Select 9 or enter CLOSEACCOUNT.
-Choose one of your accounts to close.
-If its balance is zero, review the details and confirm closure.
-If money remains, choose another owned account to receive the entire balance,
-then review the details and confirm the move and closure together.
-The closing account is excluded from the receiving list.
-If no other account is available to receive the money, closure is refused.
-Selecting 0 at account selection or declining confirmation cancels the operation.
-If the balance changes before confirmation, closure is refused; start again.
-An empty account can close even if it is your last account.
-Reaching a zero balance during normal use does not automatically close an account.
-A failed move leaves the original account open with its original balance.
-Successful closure reports the closed account and, if money moved, the receiving
-account's new balance. The move and closure are saved together.
-If a funded default account closes, its receiving account becomes the new default.
-If an empty default account closes, the first remaining account becomes the default.
-Closing your last empty account leaves no default until a new account is created.
-Incoming PAY requests then return "Payment could not be completed." The next
-account you create automatically becomes the default.
 
-LOANS
-Select 10 (or enter LOANS) from the banking menu to open the Loans menu:
-1 - Browse the loan marketplace      SHOWLOANS
-2 - Take a loan                      TAKELOAN
-3 - Offer a loan                     OFFERLOAN
+8 - Rename account [RENAMEACCOUNT]
+- Choose one of your own accounts and enter a new name, or 0 to cancel.
+- Names must contain 1-30 characters and be unique within your account list. The name 
+  comparisons are case-sensitive.
+- Entering a valid new name applies the rename immediately, without an additional
+  yes/no confirmation. It is saved and keeps the account's ID, balance and default
+- Past history entries keep the account names recorded when those transactions occurred.
+
+
+9 - Close account [CLOSEACCOUNT]
+- Choose one of your accounts to close. If the chosen account's balance is zero, review 
+  the details and confirm closure. If money remains, choose another owned account to 
+  receive the entire balance,then review the details and confirm the move and closure 
+  together.
+- The closing account is excluded from the receiving list.
+- If no other account is available to receive the money, closure is refused.
+- Selecting 0 at account selection or declining confirmation cancels the operation.
+- If the balance changes before confirmation, closure is refused; start again.
+ - An empty account can close even if it is your last account.
+- Reaching a zero balance during normal use does not automatically close an account.
+- A failed move leaves the original account open with its original balance.
+- Successful closure reports the closed account and, if money moved, the receiving
+  account's new balance. The move and closure are saved together.
+- If a funded default account closes, its receiving account becomes the new default.
+- If an empty default account closes, the first remaining account becomes the default.
+- Closing your last empty account leaves no default until a new account is created.
+
+
+10 - Loans [LOANS]
+- Selecting 10 opens the Loans menu:
+    1 - Browse the loan marketplace      SHOWLOANS
+    2 - Take a loan                      TAKELOAN
+    3 - Offer a loan                     OFFERLOAN
+    4 - Withdraw my loan offer
+    5 - My loans                         MYLOANS
+    6 - Repay a loan                     REPAYLOAN
+    0 - Back to main menu
+
+- The Loans menu is shown again after each option until 0 is entered.
+
+1 - Browse the loan marketplace [SHOWLOANS]
+- Returns "Browing the loan marketplace is not available yet."
+
+2 - Take a loan [TAKELOAN]
+- Returns "Enter the amount you would like to borrow in whole pounds"
+- Accepts whole pound values and rejects non-whole values.
+- Completes loan eligibility check (see below) and finds matching loan offers.
+- If eligible offers exist, select the loan offer and the account to receive it.
+- Returns information on the accepted loan: Principal, interest, total to repay, recieving
+  account.
+
+Loan eligibility:
+- Checks the customer exists, has no active borrowed loan and requests a positive amount 
+  in whole pounds (values such as 100 and 100.00 are accepted; 100.50 is rejected).
+- The principal must be at most 2x the current combined balance of all the customer's
+  accounts, checked before the loan is received.
+- The fixed repayment charge is not included in this comparison: a customer with
+  300.00 can borrow 600.00 even if the agreed total repayment is 660.00.
+- The check does not change balances, accept a loan or reserve eligibility.
+
+3 - Offer a loan [OFFERLOAN]
+- Asks the user what account they want to loan from and sets the amount aside in a 
+  reserved account (reserved for loan account type) to hold the money until the loan
+  is accepted.
+- Checks the loan is a positive amount. 
+- The loaning account must keep 10% of the initial account value after offering a loan.
+  Example: with £300.00 in the account, you can loan up to £270.00
+- Reserved account is only created when the offer is confirmed as eligible. The amount 
+  is then transferred to the reserved account and listed on the loan marketplace.
+
 4 - Withdraw my loan offer
-5 - My loans                         MYLOANS
-6 - Repay a loan                     REPAYLOAN
-0 - Back to main menu
+- Checks there is an available loan offer to withdraw. 
+- If so, withdraws the amount from the reserved account and pays back into the original
+  account the loan offer amount came from. If that account no longer exists, the payment
+  is made to the defaul recieving account.
 
-Loan options can be chosen by number or by the command shown beside them.
-The Loans menu is shown again after each option until 0 is entered.
-An invalid choice shows an error and the Loans menu again.
-The client-facing loan operations are not implemented yet: each option currently returns
-"<feature> is not available yet." Request and response formats for each
-loan command will be added here as each feature is implemented.
+5 - My loans [MYLOANS]
+- Returns "Viewing your loans is not available yet."
 
-Loan eligibility helper
-NewBank.isEligibleForLoan(customerId, loanAmount) returns a boolean for the future
-acceptLoan() implementation. It checks that the customer exists, has no active
-borrowed loan and requests a positive amount in whole pounds.
-Values such as 100 and 100.00 are accepted; 100.50 is rejected.
-The principal must be at most 2x the current combined balance of all the customer's
-accounts, checked before the loan is received.
-The fixed repayment charge is not included in this comparison: a customer with
-300.00 can borrow 600.00 even if the agreed total repayment is 660.00.
-The check does not change balances, accept a loan or reserve eligibility.
-acceptLoan() must check eligibility and call customer.setActiveLoan(loan) within
-the same synchronized bank operation, alongside its transfer and save logic.
-Repayment code must call customer.clearActiveLoan(loanId) only after full repayment
-and save the change. A customer can lend to others without marking a borrowed loan.
-The active loan ID is saved in JSON; older files without it mean no active loan.
-Full loan records, offers and repayment calculations still need their own implementation.
+6 - Repay a loan [REPAYLOAN]
+- Returns "Repaying a loan is not available yet."
 
-Loan offer eligibility helper
-NewBank.canOfferLoan(customerId, account, loanAmount) returns true when the customer
-exists, owns the selected account and requests a positive amount in whole pounds
-that the selected account can fully fund while leaving at least 10% of the loan
-principal in that account after lending. For example, offering 100.00 requires
-at least 110.00 in the selected account, leaving 10.00 after the loan is funded.
-Money in other accounts does not count towards this remaining balance.
-Values such as 100 and 100.00 are accepted; 100.50 is rejected. Both eligibility
-helpers return false if bank storage is disabled.
-This check does not change balances, reserve money or create an offer. It does not
-check repayment percentages or restrict customers who have an active borrowed loan.
-The code that funds the loan must check again within the same synchronized bank
-operation as the transfer, because the account balance may change after this check.
 
-LOG OUT AND EXIT
-Select 11 to log out and return to the welcome menu on the same connection.
-Select 12 to exit from the banking menu and close the client connection.
-Select 3 to exit from the welcome menu.
+11 - Edit User Details [EDITDETAILS]
+- Provides two options, the user can either change username or password.
+- Both username and password changes have the same checks as registering for the first
+  time e.g., username cannot already be taken.
+
+
+12 - Log out [LOGOUT]
+- Log out and return to the welcome menu on the same connection.
+
+
+13 - Exit [EXIT]
+- Exit from the banking menu and close the client connection.
+
 
 STORAGE
-Customer IDs, usernames, password hashes, accounts, default receiving account IDs,
-balances and transaction history are stored in NewBank_data.json in the server's
-working directory. Starting the server from a different directory uses a different file.
-When the bank is first initialised, it loads this file. If absent, demo customers
-and their accounts are created and saved. Registration itself creates no accounts.
-Successful registration, account creation, renaming, deposits, withdrawals,
-payments, moves and account closures save the bank data.
-If saving fails, the operation reports a failure and the server attempts to
-restore the last saved data. If recovery also fails, further banking operations
-are disabled; Log out and Exit remain available. PAY additionally restores its
-original balances and history in memory if payment completion fails.
+- Customer IDs, usernames, password hashes, accounts, default receiving account IDs,
+  balances and transaction history are stored in NewBank_data.json in the server's
+  working directory. 
+- Starting the server from a different directory uses a different file. When the bank 
+  is first initialised, it loads this file. If absent, demo customers and their accounts 
+  are created and saved. Registration itself creates no accounts.
+- Successful registration, account creation, renaming, deposits, withdrawals, payments, 
+  moves and account closures save the bank data.
+- If saving fails, the operation reports a failure and the server attempts to restore 
+  the last saved data. If recovery also fails, further banking operations are disabled; 
+  Log out and Exit remain available. PAY additionally restores its original balances and 
+  history in memory if payment completion fails.
 
-The file uses version 1 and a customers array. Each customer stores customerId,
-username, passwordHash, defaultReceivingAccountId, activeLoanId, accounts and transactions.
-Each account stores accountId, accountName, accountType (CURRENT or SAVINGS)
-and balance as a string with two decimal places.
-Each transaction stores command and an ISO date (yyyy-MM-dd).
-A customer with no accounts saves a null defaultReceivingAccountId.
-Older files without a default use the customer's first account; those without
-transactions start with empty history. A saved default must belong to its owner.
-Existing files must pass validation; invalid JSON or records cause bank initialisation
-to fail. Login-attempt counters and locks are not part of the saved records.
+- Each customer stores customerId, username, passwordHash, defaultReceivingAccountId, 
+  activeLoanId, accounts and transactions.
+- Each account stores accountId, accountName, accountType (CURRENT, SAVINGS, 
+  RESERVED_FOR_LOAN) and balance as a string with two decimal places.
+- Each transaction stores command and an ISO date (yyyy-MM-dd).
+
+- Existing files must pass validation; invalid JSON or records cause bank initialisation
+  to fail. Login-attempt counters and locks are not part of the saved records.
