@@ -335,7 +335,7 @@ public class NewBank {
     // Feature 019: Verify the current password and confirm the replacement.
     private String changePassword(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
         out.println("Enter your current password (or 0 to cancel):");
-        String currentPassword = in.readLine();
+        String currentPassword = NewBankClientHandler.readPassword(in);
 
         if (currentPassword == null) {
             return null;
@@ -345,7 +345,7 @@ public class NewBank {
         }
 
         out.println("Enter a new password (at least 4 characters):");
-        String newPassword = in.readLine();
+        String newPassword = NewBankClientHandler.readPassword(in);
 
         if (newPassword == null) {
             return null;
@@ -355,7 +355,7 @@ public class NewBank {
         }
 
         out.println("Re-enter the new password to confirm:");
-        String confirmation = in.readLine();
+        String confirmation = NewBankClientHandler.readPassword(in);
 
         if (confirmation == null) {
             return null;

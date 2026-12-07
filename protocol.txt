@@ -320,3 +320,17 @@ Older files without a default use the customer's first account; those without
 transactions start with empty history. A saved default must belong to its owner.
 Existing files must pass validation; invalid JSON or records cause bank initialisation
 to fail. Login-attempt counters and locks are not part of the saved records.
+
+
+The server sends an input signal before requesting customer input.
+
+__NEWBANK_READ_TEXT__
+Requests normal keyboard input.
+
+__NEWBANK_READ_PASSWORD__
+Requests hidden password input.
+
+Password input is hidden during login, registration and password changes.
+
+After three incorrect login attempts, the customer's account is locked
+and the server closes the connection.
