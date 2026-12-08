@@ -60,7 +60,8 @@ Notes:
 
 
 1 - Show my accounts [SHOWMYACCOUNTS]
-- Lists all accounts owned by the signed-in customer and their current balances.
+- Lists all Current and Savings accounts owned by the signed-in customer and their 
+  current balances.
 - Example: Main: 1000.00 (default receiving account)
 - The default receiving account is marked in your own account list.
 - If there are no accounts, returns "You have no accounts."
@@ -209,9 +210,10 @@ Default receiving account
 - The Loans menu is shown again after each option until 0 is entered.
 
 1 - Browse the loan marketplace [SHOWLOANS]
-- Returns "Browing the loan marketplace is not available yet."
+- Returns "Browsing the loan marketplace is not available yet."
 
 2 - Take a loan [TAKELOAN]
+- Lists open offers from other customers, for the exact amount requested.
 - Returns "Enter the amount you would like to borrow in whole pounds"
 - Accepts whole pound values and rejects non-whole values.
 - Completes loan eligibility check (see below) and finds matching loan offers.
@@ -222,8 +224,8 @@ Default receiving account
 Loan eligibility:
 - Checks the customer exists, has no active borrowed loan and requests a positive amount 
   in whole pounds (values such as 100 and 100.00 are accepted; 100.50 is rejected).
-- The principal must be at most 2x the current combined balance of all the customer's
-  accounts, checked before the loan is received.
+- The principal must be at most 2x the balance of the user's current and savings accounts.
+  Money set aside in a RESERVED_FOR_LOAN account is not included.
 - The fixed repayment charge is not included in this comparison: a customer with
   300.00 can borrow 600.00 even if the agreed total repayment is 660.00.
 - The check does not change balances, accept a loan or reserve eligibility.
@@ -253,8 +255,8 @@ Loan eligibility:
 
 11 - Edit User Details [EDITDETAILS]
 - Provides two options, the user can either change username or password.
-- Both username and password changes have the same checks as registering for the first
-  time e.g., username cannot already be taken.
+- A new username must be entered twice. 
+- A password change requires the current password and a different new password entered twice.
 
 
 12 - Log out [LOGOUT]
@@ -269,6 +271,7 @@ STORAGE
 - Customer IDs, usernames, password hashes, accounts, default receiving account IDs,
   balances and transaction history are stored in NewBank_data.json in the server's
   working directory. 
+- History also records Loan Offer, Loan offer withdrawn, and Loan received.
 - Starting the server from a different directory uses a different file. When the bank 
   is first initialised, it loads this file. If absent, demo customers and their accounts 
   are created and saved. Registration itself creates no accounts.

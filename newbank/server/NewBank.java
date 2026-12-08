@@ -223,8 +223,10 @@ public class NewBank {
             case "EDITDETAILS":
                 return editUserDetails(customer, in, out);
             case "12":
+			case "LOGOUT":
                 return "LOGOUT";
-            case "13":
+			case "13":
+			case "EXIT":
                 return "EXIT";
 			default:
 				return "FAIL";
