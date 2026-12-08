@@ -257,12 +257,27 @@ Loan eligibility:
   is made to the defaul recieving account.
 
 5 - My loans [MYLOANS]
-- Shows the signed-in customer's open loan offers, shows the principal amount and the total repayable
-  amount for each offer.
+- Shows the signed-in customer's open loan offers, shows the principal amount and the total 
+  repayable amount for each offer.
 - Returns "You have no open loan offers." if the customer has no open offers.
 
 6 - Repay a loan [REPAYLOAN]
-- Returns "Repaying a loan is not available yet."
+- If you have no active loan, returns "You have no active loan to repay."
+- Otherwise, the server shows the original loan amount, total repayable, amount repaid so 
+  far and amount still owed.
+- Choose one of your accounts to repay from, or enter 0 to cancel.
+- Enter the amount to repay. Partial and full repayments are accepted. Enter a positive 
+  whole amount or use exactly two decimal places, e.g. 50 or 50.25.
+- User's are prompted with a confirmation before accepting.
+- After confirmation, the repayment is declined if it exceeds the amount still
+  owed or the balance of the selected account.
+- The money goes to the lender's original funding account. If that account has
+  closed, the lender's default receiving account is used. If neither account
+  is available, the repayment is declined.
+- A successful repayment shows the amount paid, the lender's username and the
+  new balance of the sending account.
+- A partial repayment shows how much is still owed. Full repayment clears the
+  active loan. The borrower can then apply for another loan.
 
 
 11 - Edit User Details [EDITDETAILS]
@@ -283,7 +298,8 @@ STORAGE
 - Customer IDs, usernames, password hashes, accounts, default receiving account IDs,
   balances and transaction history are stored in NewBank_data.json in the server's
   working directory. 
-- History also records Loan Offer, Loan offer withdrawn, and Loan received.
+- History also records Loan Offer, Loan offer withdrawn, Loan received, and Loan repayments
+  (to and from).
 - Starting the server from a different directory uses a different file. When the bank 
   is first initialised, it loads this file. If absent, demo customers and their accounts 
   are created and saved. Registration itself creates no accounts.
