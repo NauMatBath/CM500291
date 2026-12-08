@@ -67,7 +67,7 @@ public class ExampleClient extends Thread{
         					return;
 						}
 
-						charchar[] password = console.readPassword();
+						char[] password = console.readPassword();
 
 						if (password == null) {
 							server.close();
