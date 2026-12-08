@@ -245,7 +245,9 @@ Loan eligibility:
   is made to the defaul recieving account.
 
 5 - My loans [MYLOANS]
-- Returns "Viewing your loans is not available yet."
+- Shows the signed-in customer's open loan offers, shows the principal amount and the total repayable
+  amount for each offer.
+- Returns "You have no open loan offers." if the customer has no open offers.
 
 6 - Repay a loan [REPAYLOAN]
 - Returns "Repaying a loan is not available yet."
