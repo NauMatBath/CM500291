@@ -14,6 +14,8 @@ public class Loan {
 	private final BigDecimal principal;
 	private final BigDecimal percentage;
 	private final BigDecimal totalRepay;
+	// How much of totalRepay the borrower has paid back so far.
+	private BigDecimal amountRepaid = BigDecimal.ZERO.setScale(2);
 
 	public Loan(String lenderId, String borrowerId) {
 		this(UUID.randomUUID().toString(), lenderId, borrowerId, LocalDate.now());
@@ -129,6 +131,32 @@ public class Loan {
 	public BigDecimal getPercentage() { return percentage; }
 
 	public BigDecimal getTotalRepay() { return totalRepay; }
+
+	public BigDecimal getAmountRepaid() { return amountRepaid; }
+
+	// How much the borrower still owes (total repayable minus what has been repaid).
+	public BigDecimal getOutstandingAmount() {
+		if (totalRepay == null) {
+			return BigDecimal.ZERO.setScale(2);
+		}
+		return totalRepay.subtract(amountRepaid).setScale(2);
+	}
+
+	// Adds a repayment to the amount repaid. Checked first by LoanRepayment.
+	void recordRepayment(BigDecimal amount) {
+		if (amount == null || amount.signum() <= 0 || amount.compareTo(getOutstandingAmount()) > 0) {
+			throw new IllegalArgumentException("Invalid repayment amount");
+		}
+		amountRepaid = amountRepaid.add(amount).setScale(2);
+	}
+
+	// Restores the amount repaid when loading a saved loan.
+	void restoreAmountRepaid(BigDecimal repaid) {
+		if (repaid == null || repaid.signum() < 0 || totalRepay == null || repaid.compareTo(totalRepay) > 0) {
+			throw new IllegalArgumentException("Invalid amount repaid");
+		}
+		amountRepaid = repaid.setScale(2);
+	}
 
 	public String getLoanId() {
 		return loanId;

@@ -835,8 +835,66 @@ public class NewBank {
 		return result.toString();
 	}
 
+	// Asks the borrower for the repayment details. The repayment itself is done by LoanRepayment.
 	private String repayLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
-		return "Repaying a loan is not available yet.";
+		Loan loan;
+		synchronized (this) {
+			Customer borrower = customers.get(customer.getKey());
+			loan = borrower == null ? null : borrower.getActiveLoan();
+		}
+		if (loan == null) {
+			return "You have no active loan to repay.";
+		}
+
+		out.println();
+		out.println("Repay a loan");
+		out.println(LoanRepayment.describeLoan(loan));
+
+		out.println();
+		out.println("Choose the account to repay from:");
+		Account from = selectAccount(customer, in, out);
+		if (from == null) {
+			return null;
+		}
+
+		out.println();
+		out.println("How much would you like to repay?");
+		BigDecimal amount = readAmount(in, out);
+		if (amount == null) {
+			return null;
+		}
+
+		out.println();
+		out.println("Repayment details");
+		out.println("From your account: " + from.getAccountName());
+		out.println("Amount: " + amount.toPlainString());
+		if (!confirm("Make this repayment", in, out)) {
+			return null;
+		}
+
+		synchronized (this) {
+			Customer borrower = customers.get(customer.getKey());
+			if (!storageHealthy || borrower == null) {
+				return "Repayment declined: unable to save bank data.";
+			}
+			Loan activeLoan = borrower.getActiveLoan();
+			if (activeLoan == null || !activeLoan.getLoanId().equals(loan.getLoanId())) {
+				return "Repayment declined. This loan is no longer active.";
+			}
+
+			String result;
+			try {
+				result = LoanRepayment.applyRepayment(borrower, customers.get(activeLoan.getLenderId()), from, amount);
+			} catch (IllegalArgumentException e) {
+				return "Repayment declined. " + e.getMessage();
+			}
+
+			// Failed saves reload the previous data, which undoes the repayment.
+			if (!saveAfterChange()) {
+				return "Repayment declined. Unable to save bank data.";
+			}
+			return result;
+		}
 	}
 
 	private synchronized String showMyAccounts(CustomerID customer) {
