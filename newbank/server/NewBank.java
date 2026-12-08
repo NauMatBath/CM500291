@@ -187,22 +187,6 @@ public class NewBank {
 		}
 
 		String command = request.trim();
-		String[] parts = command.split("\\s+");
-
-		//Allow direct commands such as MOVE 100 MAIN SAVINGS - Amount, From which account to where
-		if (parts[0].equalsIgnoreCase("MOVE") && parts.length > 1) {
-			if (parts.length != 4 || !isValidAmount(parts[1])) {
-				return "Usage: MOVE <amount> <from account> <to account> "
-						+ "(a positive whole amount or exactly two decimal places).";
-			}
-
-			return moveMoney(
-				customer,
-				new BigDecimal(parts[1]).setScale(2),
-				parts[2],
-				parts[3]
-			);
-		}
 
 		switch (command.toUpperCase(Locale.ROOT)) {
 			case "1":
@@ -239,8 +223,10 @@ public class NewBank {
             case "EDITDETAILS":
                 return editUserDetails(customer, in, out);
             case "12":
+			case "LOGOUT":
                 return "LOGOUT";
-            case "13":
+			case "13":
+			case "EXIT":
                 return "EXIT";
 			default:
 				return "FAIL";
@@ -416,6 +402,7 @@ public class NewBank {
 					result = offerLoan(customer, in, out);
 					break;
 				case "4":
+				case "WITHDRAWLOAN":					
 					result = withdrawLoanOffer(customer, in, out);
 					break;
 				case "5":

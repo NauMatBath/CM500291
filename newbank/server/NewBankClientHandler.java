@@ -100,7 +100,7 @@ public class NewBankClientHandler extends Thread{
 			out.println("Log In Successful. What do you want to do?");
 			while (true) {
 				out.println();
-				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Move money between my accounts\n6 - Create new account\n7 - Transaction history (HISTORY)\n8 - Rename account\n9 - Close account\n10 - Loans\n11 - Edit User Details\n12 - Log out\n13 - Exit");
+				out.println("1 - Show my accounts\n2 - Deposit\n3 - Withdraw\n4 - Pay another customer\n5 - Move money between my accounts\n6 - Create new account\n7 - Transaction history\n8 - Rename account\n9 - Close account\n10 - Loans\n11 - Edit User Details\n12 - Log out\n13 - Exit");
 				out.println();
 				out.println("Enter number:");
 				String request = in.readLine();
