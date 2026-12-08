@@ -14,9 +14,19 @@ Log in
 - An unknown username shows an error and prompts for another username with no retry limit.
 - A recognised username has three password attempts in total. Each wrong password 
   displays the remaining count: 2, then 1, then 0.
-- After the third wrong password, further logins for that customer are refused.
-  The handler closes the connection.
 - A successful login resets the failed-password count and opens the banking menu.
+
+On inputting passwords:
+- The server sends an input signal before requesting customer input.
+- Password input is hidden during login, registration and password changes.
+- After three incorrect login attempts, the customer's account is locked
+  and the server closes the connection.
+
+__NEWBANK_READ_TEXT__
+Requests normal keyboard input.
+
+__NEWBANK_READ_PASSWORD__
+Requests hidden password input.
 
 Register
 - Enter a username of at least four characters that is not already taken.

@@ -14,10 +14,45 @@ public class NewBankClientHandler extends Thread{
 	boolean menuShown = true;
 
 	public NewBankClientHandler(Socket s) throws IOException {
-		bank = NewBank.getBank();
-		in = new BufferedReader(new InputStreamReader(s.getInputStream()));
+		bank = NewBank.getBank();	
 		out = new PrintWriter(s.getOutputStream(), true);
+		in = new PasswordAwareReader(
+    		new InputStreamReader(s.getInputStream()), out
+		);
+
 	}
+
+	private static class PasswordAwareReader extends BufferedReader {
+
+		private final PrintWriter output;
+
+		PasswordAwareReader(InputStreamReader input, PrintWriter output) {
+			super(input);
+			this.output = output;
+		}
+
+		@Override
+		public String readLine() throws IOException {
+			output.println("__NEWBANK_READ_TEXT__");
+			return super.readLine();
+		}
+
+		String readHiddenPassword() throws IOException {
+			output.println("__NEWBANK_READ_PASSWORD__");
+			return super.readLine();
+		}
+	}
+
+	// Used whenever the server requests a password.
+	static String readPassword(BufferedReader input) throws IOException {
+
+		if (input instanceof PasswordAwareReader) {
+			return ((PasswordAwareReader) input).readHiddenPassword();
+		}
+
+		return input.readLine();
+	}
+
 	
 	private void logIn(){ // Log in method, called at runtime
 		try {
@@ -35,12 +70,13 @@ public class NewBankClientHandler extends Thread{
 				}
 				if (bank.getLoginAttemptsRemaining(userName) == 0) {
 					out.println("Your account is locked. Closing connection.");
+					menuShown = false;
 					return;
 				}
 
 				while (customer == null) {
 					out.println("Enter Password");
-					String password = in.readLine();
+					String password = readPassword(in);
 					if (password == null) {
 						return;
 					}
@@ -54,6 +90,7 @@ public class NewBankClientHandler extends Thread{
 						out.println();
 						if (attemptsRemaining == 0) {
 							out.println("Your account is locked. Closing connection.");
+							menuShown = false;
 							return;
 						}
 					}
@@ -126,7 +163,7 @@ public class NewBankClientHandler extends Thread{
 	private String registerPassword() throws IOException{
         while (true){ // loops infinitely until something exits 
             out.println("Please create a password of at least 4 characters");       
-            String inputPassword1 = in.readLine(); 
+            String inputPassword1 = readPassword(in);
 			if(inputPassword1 == null){
 				throw new IOException("Error: Disconnected");
 			}
@@ -136,7 +173,7 @@ public class NewBankClientHandler extends Thread{
             }
 			
 			out.println("Please re-enter to confirm the password");       
-            String inputPassword2 = in.readLine(); 
+            String inputPassword2 = readPassword(in); 
 			if(inputPassword2 == null){
 				throw new IOException("Error: Disconnected");
 			}
@@ -154,6 +191,10 @@ public class NewBankClientHandler extends Thread{
 			while(menuShown){ // Shows a persistent menu, allowing for invalid entries
 			out.println("Welcome to NewBank\nPlease enter the number and press enter\n1 - to Log in\n2 - to Register\n3 - to exit\nEnter number:");
 			String x = in.readLine();
+			if (x == null) {
+				menuShown = false;
+				return;
+			}
 			switch(x){
 				case "1":
 					logIn();
