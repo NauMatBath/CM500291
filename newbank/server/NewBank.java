@@ -820,8 +820,19 @@ public class NewBank {
 		return null;
 	}
 
-	private String showMyLoans(CustomerID customer) {
-		return "Viewing your loans is not available yet.";
+	private synchronized String showMyLoans(CustomerID customer) {
+		Customer owner = customers.get(customer.getKey());
+		List<Loan> offers = owner.getLoanOffers();
+
+		if (offers.isEmpty()) {
+			return "You have no open loan offers.";
+		}
+
+		StringBuilder result = new StringBuilder("Your open loan offers\n");
+		for (Loan offer : offers) {
+			result.append(offer).append("\n");
+		}
+		return result.toString();
 	}
 
 	private String repayLoan(CustomerID customer, BufferedReader in, PrintWriter out) throws IOException {
